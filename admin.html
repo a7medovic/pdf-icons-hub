@@ -6,289 +6,170 @@
   <meta name="robots" content="noindex, nofollow">
   <title>لوحة التحكم — الجودة</title>
   <meta name="color-scheme" content="light dark">
-  <script>
-    try {
-      const savedScheme = localStorage.getItem('color-scheme');
-      if (savedScheme === 'light' || savedScheme === 'dark') {
-        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
-      }
-    } catch (_) {}
-  </script>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner admin-topbar-inner">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 20h9"/>
-            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
-          </svg>
-        </div>
-        <div class="brand-text">
-          <h1>لوحة التحكم — الجودة</h1>
-          <span class="brand-count" id="adminCounter">0 ملفات</span>
-        </div>
+  <header class="site-header admin-bar">
+    <div class="wrap header-row">
+      <div class="site-title">
+        <h1>لوحة التحكم — الجودة</h1>
+        <p id="adminCounter">أدخل الكود للبدء</p>
       </div>
-
-      <div class="topbar-actions">
-        <a href="./" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-            <polyline points="15 3 21 3 21 9"/>
-            <line x1="10" y1="14" x2="21" y2="3"/>
-          </svg>
-          <span>فتح تطبيق الجودة</span>
-        </a>
+      <div class="header-tools">
+        <a href="./" target="_blank" rel="noopener noreferrer" class="btn btn-sm">عرض الموقع</a>
+        <button type="button" id="lockBtn" class="btn btn-sm" hidden>قفل</button>
       </div>
     </div>
   </header>
 
-  <main class="admin-page-container">
-    <div class="admin-grid">
-      <!-- Column 1: Add / Edit Icon Form -->
-      <section class="panel-card" aria-labelledby="formSectionHeading">
-        <div class="panel-card-header">
-          <h2 id="formSectionHeading">إضافة أو تعديل أيقونة</h2>
-          <span class="panel-pill" id="formModeBadge">جديد</span>
+  <main class="wrap">
+    <!-- 1. Code screen (same secret code as the exams admin page) -->
+    <form id="lockForm" class="card lock-card" novalidate>
+      <h2>الدخول</h2>
+      <p class="hint" style="margin-bottom:1rem">اكتب نفس كود التحكم المستخدم في لوحة الامتحانات.</p>
+      <div class="field">
+        <label for="codeInput">كود التحكم</label>
+        <input id="codeInput" class="input" type="password" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <label style="display:flex;gap:.5rem;align-items:center;margin-bottom:.8rem">
+        <input type="checkbox" id="rememberInput"> <span>تذكّرني على هذا الجهاز</span>
+      </label>
+      <p id="lockError" class="error-text" role="alert"></p>
+      <button type="submit" id="lockSubmit" class="btn btn-primary btn-block">دخول</button>
+    </form>
+
+    <!-- 2. One-time setup, only shown while the Apps Script has not been updated yet -->
+    <section id="setupCard" class="card setup" hidden>
+      <h2>خطوة واحدة تتعمل مرة واحدة فقط</h2>
+      <p class="hint">لوحة الامتحانات (Google Sheet + Apps Script) لسه ما فيهاش جزء المكتبة. أضفه بالخطوات دي، وبعدها كل حاجة بتتحفظ فوراً وتظهر من أي جهاز.</p>
+      <ol>
+        <li>افتح Google Sheet الخاص بنتائج الامتحانات ← <b>Extensions</b> ← <b>Apps Script</b>.</li>
+        <li>اضغط <b>+</b> ← <b>Script</b> وسمّه <code>Library</code>، ثم الصق الكود التالي بالكامل:
+          <div><button type="button" id="copyLibBtn" class="btn btn-sm btn-primary">نسخ كود Library.gs</button></div>
+        </li>
+        <li>في ملف <code>Code.gs</code> داخل دالة <code>reply_</code> أضف السطر الأوسط قبل <code>unknown action</code>:
+          <pre>d.action === "admin" ? admin_(d) :
+<mark>d.action === "lib" ? lib_(d) :</mark>
+{ ok: false, error: "unknown action" };</pre>
+          <button type="button" id="copyLineBtn" class="btn btn-sm">نسخ السطر</button>
+        </li>
+        <li><b>Deploy</b> ← <b>Manage deployments</b> ← أيقونة القلم ← Version: <b>New version</b> ← <b>Deploy</b>. وافق على صلاحية Google Drive عند ظهورها. الرابط لا يتغير.</li>
+        <li>ارجع هنا واضغط:
+          <div><button type="button" id="retrySetupBtn" class="btn btn-sm btn-primary">جرّب مرة أخرى</button></div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- 3. Panel -->
+    <div id="panel" hidden>
+      <div class="save-state" id="saveState" role="status" aria-live="polite">
+        <span id="saveText"></span>
+        <button type="button" id="retrySave" class="btn btn-sm" hidden>إعادة الحفظ</button>
+      </div>
+
+      <div class="admin-grid">
+        <div>
+          <section class="card" aria-labelledby="formHeading">
+            <div class="card-head">
+              <h2 id="formHeading">إضافة ملف</h2>
+            </div>
+            <form id="fileForm" novalidate>
+              <div class="field">
+                <label for="nameInput">اسم الملف <span class="req">*</span></label>
+                <input id="nameInput" class="input" type="text" maxlength="70" placeholder="مثال: دليل الإجراءات" autocomplete="off">
+              </div>
+
+              <div class="field">
+                <label for="categoryInput">التصنيف</label>
+                <input id="categoryInput" class="input" type="text" maxlength="30" list="categoryList" placeholder="مثال: معايير، نماذج، تقارير" autocomplete="off">
+                <datalist id="categoryList"></datalist>
+                <span class="hint">اختياري. الملفات بنفس التصنيف تظهر معاً في الموقع.</span>
+              </div>
+
+              <div class="field">
+                <span class="label">مصدر الملف</span>
+                <div class="segmented" role="radiogroup" aria-label="مصدر الملف">
+                  <label><input class="visually-hidden" type="radio" name="source" value="upload" checked><span>رفع من الجهاز</span></label>
+                  <label><input class="visually-hidden" type="radio" name="source" value="link"><span>رابط (Drive)</span></label>
+                </div>
+              </div>
+
+              <div class="field" id="uploadField">
+                <label class="dropzone" id="dropzone" for="fileInput">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <strong id="dropText">اختر ملف PDF أو اسحبه هنا</strong>
+                  <small id="dropInfo">حتى 15 ميجابايت — يُحفظ على Google Drive ويظهر لجميع المستخدمين</small>
+                  <input id="fileInput" class="visually-hidden" type="file" accept="application/pdf,.pdf">
+                </label>
+              </div>
+
+              <div class="field" id="linkField" hidden>
+                <label for="urlInput">الرابط</label>
+                <input id="urlInput" class="input" type="url" dir="ltr" placeholder="https://drive.google.com/file/d/…/view" autocomplete="off">
+                <span class="hint">رابط مشاركة Google Drive (أي شخص لديه الرابط) أو رابط PDF مباشر.</span>
+              </div>
+
+              <details class="more">
+                <summary>شكل الأيقونة (اختياري)</summary>
+                <div class="more-body"><div class="icon-grid" id="iconGrid" role="radiogroup" aria-label="شكل الأيقونة"></div></div>
+              </details>
+
+              <p id="formError" class="error-text" role="alert"></p>
+              <div class="form-actions">
+                <button type="submit" id="saveBtn" class="btn btn-primary">إضافة الملف</button>
+                <button type="button" id="cancelEditBtn" class="btn" hidden>إلغاء التعديل</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="card" aria-labelledby="settingsHeading">
+            <div class="card-head"><h2 id="settingsHeading">طريقة فتح الملف</h2></div>
+            <div class="segmented" role="radiogroup" aria-label="طريقة فتح الملف">
+              <label><input class="visually-hidden" type="radio" name="openMode" value="modal"><span>معاينة داخل الموقع</span></label>
+              <label><input class="visually-hidden" type="radio" name="openMode" value="newtab"><span>تبويب جديد</span></label>
+            </div>
+          </section>
         </div>
 
-        <form id="iconForm" class="icon-form" novalidate>
-          <input type="hidden" id="editingId" value="">
-
-          <div class="live-preview-row">
-            <div class="live-preview-card">
-              <div id="previewTileIcon" class="tile-icon-box" data-color="blue"></div>
-              <span id="previewTileName" class="live-preview-name">اسم الملف</span>
-              <span id="previewTileBadge" class="live-preview-badge">Google Drive</span>
+        <div>
+          <section class="card" aria-labelledby="listHeading">
+            <div class="card-head">
+              <h2 id="listHeading">الملفات الحالية (<span id="listCount">0</span>)</h2>
+              <span class="hint">الأسهم لتغيير الترتيب</span>
             </div>
-            <div class="live-preview-meta">
-              <strong id="formModeHeading">أيقونة جديدة</strong>
-              <p>معاينة مباشرة لشكل الأيقونة كما ستظهر في تطبيق الجودة.</p>
+            <ul id="rows" class="rows"></ul>
+            <div id="rowsEmpty" class="rows-empty" hidden>لا توجد ملفات بعد. أضف أول ملف من النموذج.</div>
+          </section>
+
+          <section class="card" aria-labelledby="backupHeading">
+            <div class="card-head"><h2 id="backupHeading">نسخة احتياطية</h2></div>
+            <div class="tools-row">
+              <button type="button" id="exportBtn" class="btn btn-sm">تنزيل القائمة (JSON)</button>
+              <label class="btn btn-sm" for="importInput">استيراد قائمة<input id="importInput" class="visually-hidden" type="file" accept="application/json,.json"></label>
             </div>
-          </div>
-
-          <div class="field">
-            <label for="fileNameInput">اسم الملف <span class="req">*</span></label>
-            <span id="fileNameHint" class="field-hint">مثال: دليل الإجراءات، جدول التدقيق، نموذج الفحص</span>
-            <input
-              type="text"
-              id="fileNameInput"
-              name="name"
-              required
-              minlength="1"
-              maxlength="70"
-              placeholder="اكتب اسم الملف..."
-              aria-describedby="fileNameHint"
-              data-error="fileNameError"
-            >
-            <div id="fileNameError" class="error-msg">
-              <span role="img" aria-label="خطأ">⚠️</span> يرجى كتابة اسم واضح للملف.
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="fileCategoryInput">التصنيف (اختياري)</label>
-            <span id="fileCategoryHint" class="field-hint">يساعد المستخدم في التصفية السريعة (مثال: معايير، تقارير، نماذج)</span>
-            <input
-              type="text"
-              id="fileCategoryInput"
-              name="category"
-              maxlength="30"
-              placeholder="مثال: معايير"
-              aria-describedby="fileCategoryHint"
-            >
-          </div>
-
-          <div class="field">
-            <span class="field-label">مصدر ملف PDF <span class="req">*</span></span>
-            <div class="source-switch" role="radiogroup" aria-label="مصدر الملف">
-              <label class="source-option">
-                <input type="radio" name="sourceType" value="link" checked>
-                <span>رابط Drive أو رابط مباشر</span>
-              </label>
-              <label class="source-option">
-                <input type="radio" name="sourceType" value="upload">
-                <span>رفع ملف PDF من الجهاز</span>
-              </label>
-            </div>
-          </div>
-
-          <div id="linkSourceField" class="field">
-            <label for="fileUrlInput">رابط الملف (Google Drive أو رابط PDF)</label>
-            <span id="fileUrlHint" class="field-hint">الصق رابط المشاركة من Google Drive وسيتم تحويله للمعاينة تلقائياً</span>
-            <input
-              type="url"
-              id="fileUrlInput"
-              name="url"
-              dir="ltr"
-              required
-              placeholder="https://drive.google.com/file/d/.../view"
-              aria-describedby="fileUrlHint"
-              data-error="fileUrlError"
-            >
-            <div id="fileUrlError" class="error-msg">
-              <span role="img" aria-label="خطأ">⚠️</span> يرجى إدخال رابط صحيح يبدأ بـ https:// أو رابط Drive.
-            </div>
-            <div id="driveDetectedNote" class="detected-note" hidden>
-              ✓ تم التعرف على رابط Google Drive — جاهز للمعاينة الفورية
-            </div>
-          </div>
-
-          <div id="uploadSourceField" class="field" hidden>
-            <label for="fileUploadInput">اختر ملف PDF من جهازك</label>
-            <span id="fileUploadHint" class="field-hint">يُحفظ محلياً في المتصفح (IndexedDB). للمشاركة مع الآخرين يُفضّل رابط Drive.</span>
-            <label class="upload-dropzone" id="uploadDropzone" for="fileUploadInput">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="17 8 12 3 7 8"/>
-                <line x1="12" y1="3" x2="12" y2="15"/>
-              </svg>
-              <span id="uploadLabelText">اضغط لاختيار ملف PDF أو اسحبه هنا</span>
-              <small id="uploadFileInfo">PDF فقط</small>
-              <input type="file" id="fileUploadInput" accept="application/pdf,.pdf" class="visually-hidden">
-            </label>
-            <div id="uploadError" class="error-msg">
-              <span role="img" aria-label="خطأ">⚠️</span> يرجى اختيار ملف PDF قبل الحفظ.
-            </div>
-          </div>
-
-          <div class="field">
-            <span class="field-label">شكل الأيقونة (يوضح نوع الملف)</span>
-            <div id="iconPickerGrid" class="icon-picker-grid" role="radiogroup" aria-label="اختر شكل الأيقونة"></div>
-          </div>
-
-          <div class="field">
-            <span class="field-label">لون الأيقونة</span>
-            <div id="colorPickerRow" class="color-picker-row" role="radiogroup" aria-label="اختر لون الأيقونة"></div>
-          </div>
-
-          <div class="form-actions">
-            <button type="submit" id="saveIconBtn" class="btn btn-primary btn-full">حفظ وإضافة الأيقونة</button>
-            <button type="button" id="cancelEditBtn" class="btn btn-secondary" hidden>إلغاء التعديل</button>
-          </div>
-        </form>
-      </section>
-
-      <!-- Column 2: Current Icons List + Publish & Settings -->
-      <div class="admin-side-stack">
-        <section class="panel-card" aria-labelledby="listSectionHeading">
-          <div class="panel-card-header">
-            <h2 id="listSectionHeading">الأيقونات الحالية (<span id="adminListCount">0</span>)</h2>
-            <span class="panel-hint-sm">رتّب أو عدّل براحتك</span>
-          </div>
-
-          <div id="adminItemsList" class="admin-items-list"></div>
-          <div id="adminListEmpty" class="admin-list-empty" hidden>
-            <p>لا توجد أيقونات مضافة بعد. أضف أول أيقونة من النموذج المجاور.</p>
-          </div>
-        </section>
-
-        <!-- Publish to All Users Section -->
-        <section class="panel-card" aria-labelledby="publishHeading">
-          <div class="panel-card-header">
-            <h2 id="publishHeading">نشر التعديلات للجميع</h2>
-            <span class="panel-pill panel-pill-green">مزامنة</span>
-          </div>
-          <p class="settings-desc">
-            أي إضافة أو تعديل يظهر فوراً على جهازك. ولنشر الأيقونات المرتبطة بـ Google Drive لجميع المستخدمين على الرابط الرئيسي لتطبيق <strong>الجودة</strong>:
-          </p>
-
-          <div class="publish-box">
-            <div class="field">
-              <label for="ghTokenInput">مفتاح GitHub Token (اختياري للنشر بضغطة زر)</label>
-              <span id="ghTokenHint" class="field-hint">يُحفظ على متصفحك فقط ولن يظهر لأي مستخدم. بصلاحية Contents (Read &amp; Write).</span>
-              <input
-                type="password"
-                id="ghTokenInput"
-                dir="ltr"
-                placeholder="ghp_... أو github_pat_..."
-                autocomplete="off"
-                aria-describedby="ghTokenHint"
-              >
-            </div>
-            <button type="button" id="publishGithubBtn" class="btn btn-install btn-full">
-              نشر التعديلات للجميع على الرابط الرئيسي
-            </button>
-            <div id="publishStatus" class="publish-status" hidden></div>
-          </div>
-
-          <div class="divider-label"><span>أو مشاركة / نسخ احتياطي بدون Token</span></div>
-
-          <div class="backup-actions">
-            <button type="button" id="copyShareLinkBtn" class="btn btn-primary btn-sm">نسخ رابط مشاركة سريع</button>
-            <button type="button" id="downloadDataJsonBtn" class="btn btn-secondary btn-sm">تحميل data.json</button>
-            <label class="btn btn-secondary btn-sm" for="importJsonInput">
-              استيراد JSON
-              <input type="file" id="importJsonInput" accept="application/json,.json" class="visually-hidden">
-            </label>
-            <button type="button" id="clearAllBtn" class="btn btn-danger btn-sm">حذف الكل</button>
-          </div>
-        </section>
-
-        <!-- Display & Open Mode Settings -->
-        <section class="panel-card" aria-labelledby="settingsHeading">
-          <div class="panel-card-header">
-            <h2 id="settingsHeading">إعدادات العرض</h2>
-          </div>
-
-          <div class="settings-stack">
-            <div class="field">
-              <span class="field-label">طريقة فتح الملف عند الضغط على الأيقونة</span>
-              <div class="segmented" role="radiogroup" aria-label="طريقة فتح الملف">
-                <label class="segmented-opt">
-                  <input type="radio" name="openMode" value="modal">
-                  <span>معاينة داخل التطبيق</span>
-                </label>
-                <label class="segmented-opt">
-                  <input type="radio" name="openMode" value="newtab">
-                  <span>تبويب جديد مباشرة</span>
-                </label>
-              </div>
-            </div>
-
-            <div class="field">
-              <span class="field-label">المظهر</span>
-              <div class="segmented" role="radiogroup" aria-label="اختيار المظهر">
-                <label class="segmented-opt">
-                  <input type="radio" name="themeMode" value="system">
-                  <span>تلقائي</span>
-                </label>
-                <label class="segmented-opt">
-                  <input type="radio" name="themeMode" value="light">
-                  <span>فاتح</span>
-                </label>
-                <label class="segmented-opt">
-                  <input type="radio" name="themeMode" value="dark">
-                  <span>داكن</span>
-                </label>
-              </div>
-            </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
     </div>
   </main>
 
-  <!-- Native Confirmation Dialog -->
-  <dialog id="confirmDialog" class="confirm-dialog" closedby="closerequest" aria-labelledby="confirmTitle">
-    <form method="dialog" class="confirm-shell">
-      <h1 id="confirmTitle" class="confirm-title">تأكيد الحذف</h1>
-      <p id="confirmDesc" class="confirm-desc">هل أنت متأكد من تنفيذ هذا الإجراء؟</p>
-      <div class="confirm-actions">
-        <button type="submit" value="cancel" class="btn btn-secondary" autofocus>إلغاء</button>
-        <button type="submit" value="confirm" class="btn btn-danger">نعم، حذف</button>
-      </div>
-    </form>
+  <footer class="site-footer">
+    <a href="https://eyadaty-app.web.app/" target="_blank" rel="noopener">Made with love by A7medovic</a>
+  </footer>
+
+  <dialog id="confirmDialog" class="small-dialog" closedby="any" aria-labelledby="confirmTitle">
+    <h1 id="confirmTitle">تأكيد</h1>
+    <p id="confirmDesc"></p>
+    <div class="dialog-actions">
+      <button type="button" id="confirmNo" class="btn" autofocus>إلغاء</button>
+      <button type="button" id="confirmYes" class="btn btn-primary">تأكيد</button>
+    </div>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="./config.js"></script>
   <script src="./shared.js"></script>
   <script src="./admin.js"></script>
 </body>

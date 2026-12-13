@@ -3,279 +3,89 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>الجودة</title>
-  <meta name="description" content="تطبيق الجودة — وصول سريع وبسيط لملفات PDF عبر أيقونات منظمة وبحث فوري">
+  <title>الجودة — ملفات ومراجع</title>
+  <meta name="description" content="مكتبة ملفات PDF منظمة حسب التصنيف مع بحث سريع">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#2563eb">
+  <meta name="theme-color" content="#3f4a57">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="الجودة">
-  <script>
-    try {
-      const savedScheme = localStorage.getItem('color-scheme');
-      if (savedScheme === 'light' || savedScheme === 'dark') {
-        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
-      }
-    } catch (_) {}
-  </script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-            <polyline points="14 2 14 8 20 8"/>
-            <line x1="8" y1="13" x2="16" y2="13"/>
-            <line x1="8" y1="17" x2="13" y2="17"/>
-          </svg>
-        </div>
-        <div class="brand-text">
-          <h1>الجودة</h1>
-          <span class="brand-count" id="itemsCounter">0 ملفات</span>
-        </div>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <div class="site-title">
+        <h1>الجودة</h1>
+        <p id="itemsCounter">ملفات ومراجع</p>
       </div>
-
-      <div class="search-wrap" role="search">
-        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="8"/>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-        </svg>
-        <input
-          type="search"
-          id="searchInput"
-          class="search-input"
-          placeholder="ابحث باسم الملف أو التصنيف..."
-          aria-label="ابحث في ملفات الجودة"
-          autocomplete="off"
-        >
-        <button type="button" id="clearSearchBtn" class="search-clear" aria-label="مسح البحث" hidden>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18"/>
-            <line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
-        </button>
-      </div>
-
-      <div class="topbar-actions">
-        <button type="button" id="headerInstallBtn" class="btn btn-install" hidden>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="7 10 12 15 17 10"/>
-            <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          <span>تثبيت التطبيق</span>
+      <div class="header-tools">
+        <div class="search" role="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" id="searchInput" placeholder="ابحث في الملفات" aria-label="بحث في الملفات" autocomplete="off">
+          <button type="button" id="clearSearchBtn" class="clear" aria-label="مسح البحث" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <button type="button" id="installBtn" class="btn btn-sm" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>تثبيت</span>
         </button>
       </div>
     </div>
-
-    <div class="category-bar" id="categoryBar" aria-label="تصفية حسب التصنيف" hidden></div>
   </header>
 
-  <main class="main-container">
-    <!-- PWA Install Banner -->
-    <aside id="installBanner" class="install-banner" aria-label="تثبيت تطبيق الجودة" hidden>
-      <div class="install-banner-main">
-        <img src="./icons/icon-192.png" alt="" class="install-banner-icon" width="48" height="48">
-        <div class="install-banner-copy">
-          <strong id="installBannerTitle">ثبّت تطبيق الجودة على جهازك</strong>
-          <span id="installBannerDesc">افتح ملفاتك بضغطة واحدة من الشاشة الرئيسية وبسرعة فائقة حتى بدون إنترنت.</span>
-        </div>
-      </div>
-      <div class="install-banner-actions">
-        <button type="button" id="bannerInstallBtn" class="btn btn-install">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="7 10 12 15 17 10"/>
-            <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          <span id="bannerInstallBtnText">تثبيت الآن</span>
-        </button>
-        <button type="button" id="dismissInstallBannerBtn" class="icon-btn install-banner-close" aria-label="إخفاء بانر التثبيت">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18"/>
-            <line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
-        </button>
-      </div>
-    </aside>
+  <div class="tabs-bar" id="tabsBar" hidden>
+    <div class="wrap"><div class="tabs" id="tabs" role="group" aria-label="التصنيفات"></div></div>
+  </div>
 
-    <section aria-label="أيقونات ملفات الجودة">
-      <div id="iconsGrid" class="icons-grid"></div>
-
-      <div id="emptyState" class="empty-state" hidden>
-        <div class="empty-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-            <polyline points="14 2 14 8 20 8"/>
-            <circle cx="11.5" cy="14.5" r="2.5"/>
-            <line x1="13.5" y1="16.5" x2="15.5" y2="18.5"/>
-          </svg>
-        </div>
-        <h2 id="emptyTitle">لا توجد نتائج مطابقة</h2>
-        <p id="emptyDesc">جرّب البحث بكلمة أخرى أو امسح نص البحث.</p>
-        <button type="button" id="emptyResetBtn" class="btn btn-primary" hidden>مسح البحث</button>
-      </div>
-    </section>
+  <main class="wrap">
+    <div id="notice" class="notice" hidden></div>
+    <div id="content" aria-live="polite"></div>
   </main>
 
-  <!-- PDF Viewer Modal Dialog -->
-  <dialog id="viewerDialog" class="viewer-dialog" closedby="any" aria-labelledby="viewerTitle">
-    <div class="viewer-shell">
-      <header class="viewer-header">
-        <div class="viewer-meta">
-          <div id="viewerBadge" class="viewer-badge" aria-hidden="true"></div>
-          <div class="viewer-titles">
-            <h1 id="viewerTitle" class="viewer-title">عرض الملف</h1>
-            <span id="viewerSub" class="viewer-sub"></span>
-          </div>
-        </div>
-        <div class="viewer-actions">
-          <a id="viewerOpenNewTab" class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-              <polyline points="15 3 21 3 21 9"/>
-              <line x1="10" y1="14" x2="21" y2="3"/>
-            </svg>
-            <span>نافذة جديدة</span>
-          </a>
-          <a id="viewerDownload" class="btn btn-secondary btn-sm" download>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="7 10 12 15 17 10"/>
-              <line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            <span>تحميل</span>
-          </a>
-          <button type="button" id="closeViewerBtn" class="icon-btn" aria-label="إغلاق المعاينة" autofocus>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"/>
-              <line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-          </button>
-        </div>
-      </header>
-      <div class="viewer-body">
-        <div id="viewerLoader" class="viewer-loader">جارٍ فتح الملف...</div>
-        <iframe id="viewerFrame" class="viewer-frame" title="عارض ملف PDF"></iframe>
+  <footer class="site-footer">
+    <a href="https://eyadaty-app.web.app/" target="_blank" rel="noopener">Made with love by A7medovic</a>
+  </footer>
+
+  <dialog id="viewerDialog" class="viewer" closedby="any" aria-labelledby="viewerTitle">
+    <header class="viewer-head">
+      <h1 id="viewerTitle">عرض الملف</h1>
+      <div class="viewer-actions">
+        <a id="viewerOpen" class="btn btn-sm" target="_blank" rel="noopener noreferrer">فتح في تبويب</a>
+        <a id="viewerDownload" class="btn btn-sm" target="_blank" rel="noopener noreferrer">تحميل</a>
+        <button type="button" id="viewerClose" class="btn btn-sm btn-primary" autofocus>إغلاق</button>
       </div>
+    </header>
+    <div class="viewer-body">
+      <div id="viewerLoader" class="viewer-loader">جارٍ فتح الملف…</div>
+      <iframe id="viewerFrame" class="viewer-frame" title="عارض الملف"></iframe>
     </div>
   </dialog>
 
-  <!-- PWA / iPhone Install Guide Dialog -->
-  <dialog id="installGuideDialog" class="install-guide-dialog" closedby="any" aria-labelledby="installGuideTitle">
-    <div class="install-guide-shell">
-      <header class="install-guide-header">
-        <div class="install-guide-brand">
-          <img src="./icons/icon-192.png" alt="" width="44" height="44" class="install-guide-logo">
-          <div>
-            <h1 id="installGuideTitle" class="install-guide-title">تثبيت تطبيق الجودة على الآيفون</h1>
-            <p id="installGuideSub" class="install-guide-sub">3 خطوات بسيطة ويظهر كأيقونة على شاشتك الرئيسية</p>
-          </div>
-        </div>
-        <button type="button" id="closeInstallGuideBtn" class="icon-btn" aria-label="إغلاق دليل التثبيت" autofocus>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18"/>
-            <line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
-        </button>
-      </header>
-
-      <!-- iOS Safari Steps -->
-      <div id="iosGuideBody" class="install-guide-body">
-        <ol class="install-steps">
-          <li class="install-step">
-            <span class="step-num">1</span>
-            <div class="step-content">
-              <strong>اضغط على زر «المشاركة» أسفل الشاشة</strong>
-              <p>في متصفح Safari، اضغط على أيقونة المربع الخارج منه سهم للأعلى.</p>
-            </div>
-            <span class="step-badge ios-share-badge" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
-                <polyline points="16 6 12 2 8 6"/>
-                <line x1="12" y1="2" x2="12" y2="15"/>
-              </svg>
-            </span>
-          </li>
-          <li class="install-step">
-            <span class="step-num">2</span>
-            <div class="step-content">
-              <strong>اختر «إضافة إلى الشاشة الرئيسية»</strong>
-              <p>مرّر القائمة للأسفل قليلاً واضغط على <b>إضافة إلى الشاشة الرئيسية</b> (Add to Home Screen).</p>
-            </div>
-            <span class="step-badge ios-add-badge" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="4"/>
-                <line x1="12" y1="8" x2="12" y2="16"/>
-                <line x1="8" y1="12" x2="16" y2="12"/>
-              </svg>
-            </span>
-          </li>
-          <li class="install-step">
-            <span class="step-num">3</span>
-            <div class="step-content">
-              <strong>اضغط «إضافة» (Add) بالأعلى</strong>
-              <p>سيظهر تطبيق «الجودة» مباشرة على شاشتك مثل أي تطبيق عادي!</p>
-            </div>
-            <span class="step-badge ios-done-badge" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"/>
-              </svg>
-            </span>
-          </li>
-        </ol>
-
-        <div id="iosNonSafariNote" class="install-guide-tip" hidden>
-          💡 لو فاتح الرابط من متصفح آخر على الآيفون (مثل كروم أو واتساب)، اضغط على أيقونة المشاركة أو اختر <strong>«فتح في Safari»</strong> ثم نفّذ الخطوات بالأعلى.
-        </div>
-
-        <div class="ios-pointer-hint" aria-hidden="true">
-          <span>زر المشاركة موجود في شريط Safari بالأسفل</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"/>
-            <polyline points="19 12 12 19 5 12"/>
-          </svg>
-        </div>
-      </div>
-
-      <!-- Generic Browser Fallback Steps -->
-      <div id="genericGuideBody" class="install-guide-body" hidden>
-        <ol class="install-steps">
-          <li class="install-step">
-            <span class="step-num">1</span>
-            <div class="step-content">
-              <strong>افتح قائمة المتصفح (⋮) أو شريط العنوان</strong>
-              <p>في Chrome أو Edge اضغط على النقاط الثلاث بالأعلى أو أيقونة التثبيت في شريط العنوان.</p>
-            </div>
-          </li>
-          <li class="install-step">
-            <span class="step-num">2</span>
-            <div class="step-content">
-              <strong>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»</strong>
-              <p>وسيتم تثبيت تطبيق «الجودة» مباشرة على جهازك للوصول الفوري.</p>
-            </div>
-          </li>
-        </ol>
-      </div>
-
-      <footer class="install-guide-footer">
-        <button type="button" id="installGuideDoneBtn" class="btn btn-primary btn-full">فهمت، شكراً</button>
-      </footer>
+  <dialog id="installDialog" class="small-dialog" closedby="any" aria-labelledby="installTitle">
+    <h1 id="installTitle">تثبيت التطبيق</h1>
+    <div id="iosSteps" hidden>
+      <p>على الآيفون من متصفح Safari:</p>
+      <ol>
+        <li>اضغط زر «المشاركة» أسفل الشاشة.</li>
+        <li>اختر «إضافة إلى الشاشة الرئيسية».</li>
+        <li>اضغط «إضافة».</li>
+      </ol>
     </div>
+    <div id="otherSteps" hidden>
+      <p>من قائمة المتصفح (⋮) اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</p>
+    </div>
+    <div class="dialog-actions"><button type="button" id="installDone" class="btn btn-primary">تمام</button></div>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="./config.js"></script>
   <script src="./shared.js"></script>
   <script src="./app.js"></script>
 </body>

@@ -1,425 +1,310 @@
 (() => {
   'use strict';
 
-  const Q = window.QualityApp;
+  const H = window.Hub;
+  const state = { items: [], openMode: 'modal', search: '', category: 'all', loaded: false };
 
-  const state = {
-    items: [],
-    settings: { openMode: 'modal' },
-    search: '',
-    selectedCategory: 'all',
-    activeBlobUrl: null
-  };
-
+  const $ = (id) => document.getElementById(id);
   const el = {
-    itemsCounter: document.getElementById('itemsCounter'),
-    searchInput: document.getElementById('searchInput'),
-    clearSearchBtn: document.getElementById('clearSearchBtn'),
-    categoryBar: document.getElementById('categoryBar'),
-    iconsGrid: document.getElementById('iconsGrid'),
-    emptyState: document.getElementById('emptyState'),
-    emptyTitle: document.getElementById('emptyTitle'),
-    emptyDesc: document.getElementById('emptyDesc'),
-    emptyResetBtn: document.getElementById('emptyResetBtn'),
-
-    // Viewer modal
-    viewerDialog: document.getElementById('viewerDialog'),
-    viewerBadge: document.getElementById('viewerBadge'),
-    viewerTitle: document.getElementById('viewerTitle'),
-    viewerSub: document.getElementById('viewerSub'),
-    viewerOpenNewTab: document.getElementById('viewerOpenNewTab'),
-    viewerDownload: document.getElementById('viewerDownload'),
-    closeViewerBtn: document.getElementById('closeViewerBtn'),
-    viewerLoader: document.getElementById('viewerLoader'),
-    viewerFrame: document.getElementById('viewerFrame'),
-
-    // PWA Install UI
-    headerInstallBtn: document.getElementById('headerInstallBtn'),
-    installBanner: document.getElementById('installBanner'),
-    installBannerTitle: document.getElementById('installBannerTitle'),
-    installBannerDesc: document.getElementById('installBannerDesc'),
-    bannerInstallBtn: document.getElementById('bannerInstallBtn'),
-    bannerInstallBtnText: document.getElementById('bannerInstallBtnText'),
-    dismissInstallBannerBtn: document.getElementById('dismissInstallBannerBtn'),
-    installGuideDialog: document.getElementById('installGuideDialog'),
-    installGuideTitle: document.getElementById('installGuideTitle'),
-    installGuideSub: document.getElementById('installGuideSub'),
-    iosGuideBody: document.getElementById('iosGuideBody'),
-    iosNonSafariNote: document.getElementById('iosNonSafariNote'),
-    genericGuideBody: document.getElementById('genericGuideBody'),
-    closeInstallGuideBtn: document.getElementById('closeInstallGuideBtn'),
-    installGuideDoneBtn: document.getElementById('installGuideDoneBtn'),
-
-    toast: document.getElementById('toast')
+    counter: $('itemsCounter'), search: $('searchInput'), clear: $('clearSearchBtn'), tabsBar: $('tabsBar'), tabs: $('tabs'),
+    notice: $('notice'), content: $('content'), toast: $('toast'),
+    viewer: $('viewerDialog'), viewerTitle: $('viewerTitle'), viewerOpen: $('viewerOpen'), viewerDownload: $('viewerDownload'),
+    viewerClose: $('viewerClose'), viewerLoader: $('viewerLoader'), viewerFrame: $('viewerFrame'),
+    installBtn: $('installBtn'), installDialog: $('installDialog'), iosSteps: $('iosSteps'), otherSteps: $('otherSteps'), installDone: $('installDone')
   };
 
   let toastTimer = null;
-  function showToast(msg) {
+  function toast(msg) {
     clearTimeout(toastTimer);
     el.toast.textContent = msg;
     el.toast.hidden = false;
-    toastTimer = setTimeout(() => { el.toast.hidden = true; }, 2800);
+    toastTimer = setTimeout(() => { el.toast.hidden = true; }, 2600);
   }
 
-  /* ==================== RENDERING ==================== */
-  function renderCounter() {
-    const total = state.items.length;
-    el.itemsCounter.textContent = total === 1 ? 'ملف واحد' : total === 2 ? 'ملفان' : `${total} ملفات`;
+  function setNotice(text, kind, retry) {
+    if (!text) { el.notice.hidden = true; return; }
+    el.notice.className = 'notice' + (kind ? ` is-${kind}` : '');
+    el.notice.textContent = '';
+    const span = document.createElement('span');
+    span.textContent = text;
+    el.notice.appendChild(span);
+    if (retry) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn-sm';
+      b.textContent = 'إعادة المحاولة';
+      b.addEventListener('click', retry);
+      el.notice.appendChild(b);
+    }
+    el.notice.hidden = false;
   }
 
-  function renderCategories() {
-    const categories = [...new Set(state.items.map((i) => (i.category || '').trim()).filter(Boolean))];
-    if (categories.length === 0) {
-      el.categoryBar.hidden = true;
-      state.selectedCategory = 'all';
+  /* ==================== RENDER ==================== */
+  function categories() {
+    return [...new Set(state.items.map((i) => i.category.trim()).filter(Boolean))];
+  }
+
+  function renderTabs() {
+    const cats = categories();
+    if (cats.length === 0) {
+      state.category = 'all';
+      el.tabsBar.hidden = true;
       return;
     }
-
-    if (state.selectedCategory !== 'all' && !categories.includes(state.selectedCategory)) {
-      state.selectedCategory = 'all';
-    }
-
-    el.categoryBar.hidden = false;
-    el.categoryBar.innerHTML = '';
-
-    const allBtn = document.createElement('button');
-    allBtn.type = 'button';
-    allBtn.className = 'cat-pill' + (state.selectedCategory === 'all' ? ' active' : '');
-    allBtn.textContent = `الكل (${state.items.length})`;
-    allBtn.addEventListener('click', () => {
-      state.selectedCategory = 'all';
-      renderCategories();
-      renderGrid();
-    });
-    el.categoryBar.appendChild(allBtn);
-
-    categories.forEach((cat) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'cat-pill' + (state.selectedCategory === cat ? ' active' : '');
-      btn.textContent = cat;
-      btn.addEventListener('click', () => {
-        state.selectedCategory = cat;
-        renderCategories();
-        renderGrid();
+    if (state.category !== 'all' && !cats.includes(state.category)) state.category = 'all';
+    el.tabsBar.hidden = false;
+    el.tabs.textContent = '';
+    ['all', ...cats].forEach((cat) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tab';
+      b.setAttribute('aria-pressed', String(state.category === cat));
+      b.textContent = cat === 'all' ? `الكل (${state.items.length})` : cat;
+      b.addEventListener('click', () => {
+        state.category = cat;
+        renderTabs();
+        renderList();
       });
-      el.categoryBar.appendChild(btn);
+      el.tabs.appendChild(b);
     });
   }
 
-  function getFilteredItems() {
-    const q = Q.normalizeArabic(state.search);
+  function filtered() {
+    const q = H.normalizeArabic(state.search);
     return state.items.filter((item) => {
-      if (state.selectedCategory !== 'all' && (item.category || '').trim() !== state.selectedCategory) {
-        return false;
-      }
-      if (!q) return true;
-      const haystack = Q.normalizeArabic(`${item.name} ${item.category || ''} ${item.fileName || ''}`);
-      return haystack.includes(q);
+      if (state.category !== 'all' && item.category.trim() !== state.category) return false;
+      return !q || H.normalizeArabic(`${item.name} ${item.category}`).includes(q);
     });
   }
 
-  function renderGrid() {
-    const filtered = getFilteredItems();
-    el.iconsGrid.innerHTML = '';
+  function fileButton(item) {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'file';
 
-    if (filtered.length === 0) {
-      el.emptyState.hidden = false;
-      if (state.items.length === 0) {
-        el.emptyTitle.textContent = 'لا توجد ملفات حالياً';
-        el.emptyDesc.textContent = 'سيتم عرض الملفات هنا فور إضافتها.';
-        el.emptyResetBtn.hidden = true;
-      } else {
-        el.emptyTitle.textContent = 'لا توجد نتائج مطابقة';
-        el.emptyDesc.textContent = 'جرّب البحث بكلمة مختلفة أو امسح نص البحث.';
-        el.emptyResetBtn.hidden = false;
+    const icon = document.createElement('span');
+    icon.className = 'file-icon';
+    icon.innerHTML = H.iconSvg(item.icon);
+
+    const text = document.createElement('span');
+    text.className = 'file-text';
+    const name = document.createElement('span');
+    name.className = 'file-name';
+    name.textContent = item.name;
+    const meta = document.createElement('span');
+    meta.className = 'file-meta';
+    meta.textContent = ['PDF', H.formatBytes(item.size)].filter(Boolean).join(' · ');
+    text.append(name, meta);
+
+    btn.append(icon, text);
+    btn.addEventListener('click', () => openItem(item));
+    li.appendChild(btn);
+    return li;
+  }
+
+  function renderList() {
+    const list = filtered();
+    el.content.textContent = '';
+
+    if (!state.loaded) {
+      for (let i = 0; i < 6; i++) {
+        const s = document.createElement('div');
+        s.className = 'skeleton';
+        s.style.marginBottom = '.6rem';
+        el.content.appendChild(s);
       }
       return;
     }
 
-    el.emptyState.hidden = true;
-    const frag = document.createDocumentFragment();
+    if (list.length === 0) {
+      const box = document.createElement('div');
+      box.className = 'empty';
+      const h = document.createElement('h2');
+      const p = document.createElement('p');
+      if (state.items.length === 0) {
+        h.textContent = 'لا توجد ملفات حالياً';
+        p.textContent = 'ستظهر الملفات هنا فور إضافتها.';
+        box.append(h, p);
+      } else {
+        h.textContent = 'لا توجد نتائج مطابقة';
+        p.textContent = 'جرّب كلمة أخرى أو امسح البحث.';
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn';
+        b.textContent = 'مسح البحث';
+        b.addEventListener('click', clearSearch);
+        box.append(h, p, b);
+      }
+      el.content.appendChild(box);
+      return;
+    }
 
-    filtered.forEach((item) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'pdf-tile';
-      btn.setAttribute('aria-label', `فتح ملف ${item.name}`);
-
-      const iconBox = document.createElement('div');
-      iconBox.className = 'tile-icon-box';
-      iconBox.dataset.color = item.color || 'blue';
-      iconBox.innerHTML = `${Q.getIconSvg(item.icon)}<span class="tile-pdf-pill" aria-hidden="true">PDF</span>`;
-
-      const nameEl = document.createElement('span');
-      nameEl.className = 'tile-name';
-      nameEl.textContent = item.name;
-
-      const metaEl = document.createElement('span');
-      metaEl.className = 'tile-meta';
-      metaEl.textContent = item.category ? item.category : Q.getSourceLabel(item);
-
-      btn.append(iconBox, nameEl, metaEl);
-      btn.addEventListener('click', () => openPdfItem(item));
-      frag.appendChild(btn);
+    const groups = new Map();
+    list.forEach((item) => {
+      const key = item.category.trim();
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
     });
+    const hasNamed = [...groups.keys()].some(Boolean);
+    const keys = [...groups.keys()].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : 0));
 
-    el.iconsGrid.appendChild(frag);
+    keys.forEach((key) => {
+      const section = document.createElement('section');
+      section.className = 'group';
+      if (hasNamed) {
+        const h = document.createElement('h2');
+        h.className = 'group-title';
+        h.textContent = key || 'ملفات أخرى';
+        const small = document.createElement('small');
+        small.textContent = H.countLabel(groups.get(key).length);
+        h.appendChild(small);
+        section.appendChild(h);
+      }
+      const ul = document.createElement('ul');
+      ul.className = 'file-grid';
+      groups.get(key).forEach((item) => ul.appendChild(fileButton(item)));
+      section.appendChild(ul);
+      el.content.appendChild(section);
+    });
   }
 
   function renderAll() {
-    renderCounter();
-    renderCategories();
-    renderGrid();
+    el.counter.textContent = state.loaded ? H.countLabel(state.items.length) : 'ملفات ومراجع';
+    renderTabs();
+    renderList();
   }
 
-  /* ==================== PDF VIEWER ==================== */
-  function cleanupActiveBlob() {
-    if (state.activeBlobUrl) {
-      URL.revokeObjectURL(state.activeBlobUrl);
-      state.activeBlobUrl = null;
-    }
-  }
-
-  async function openPdfItem(item) {
-    let previewUrl = '';
-    let openUrl = '';
-    let downloadUrl = '';
-    const subText = item.category ? `${item.category} • ${Q.getSourceLabel(item)}` : Q.getSourceLabel(item);
-
-    if (item.sourceType === 'upload') {
-      try {
-        const blob = await Q.FileStore.get(item.id);
-        if (!blob) {
-          showToast('الملف غير متوفر على هذا الجهاز.');
-          return;
-        }
-        cleanupActiveBlob();
-        const blobUrl = URL.createObjectURL(blob);
-        state.activeBlobUrl = blobUrl;
-        previewUrl = blobUrl;
-        openUrl = blobUrl;
-        downloadUrl = blobUrl;
-      } catch (_) {
-        showToast('تعذّر فتح الملف.');
-        return;
-      }
-    } else {
-      if (!Q.isSafeUrl(item.url)) {
-        showToast('رابط الملف غير صالح.');
-        return;
-      }
-      const links = Q.resolvePdfLinks(item.url);
-      previewUrl = links.previewUrl;
-      openUrl = links.openUrl;
-      downloadUrl = links.downloadUrl;
-    }
-
-    if (state.settings.openMode === 'newtab') {
-      window.open(openUrl, '_blank', 'noopener,noreferrer');
+  /* ==================== VIEWER ==================== */
+  function openItem(item) {
+    if (!H.isSafeUrl(item.url)) { toast('رابط الملف غير صالح.'); return; }
+    const links = H.resolveLinks(item.url);
+    if (state.openMode === 'newtab') {
+      window.open(links.openUrl, '_blank', 'noopener,noreferrer');
       return;
     }
-
-    el.viewerBadge.dataset.color = item.color || 'blue';
-    el.viewerBadge.innerHTML = Q.getIconSvg(item.icon);
     el.viewerTitle.textContent = item.name;
-    el.viewerSub.textContent = subText;
-    el.viewerOpenNewTab.href = openUrl;
-    el.viewerDownload.href = downloadUrl;
-    el.viewerDownload.setAttribute('download', `${item.name}.pdf`);
-
+    el.viewerOpen.href = links.openUrl;
+    el.viewerDownload.href = links.downloadUrl;
     el.viewerLoader.hidden = false;
     el.viewerFrame.src = 'about:blank';
-    el.viewerDialog.showModal();
-    requestAnimationFrame(() => {
-      el.viewerFrame.src = previewUrl;
-    });
+    el.viewer.showModal();
+    requestAnimationFrame(() => { el.viewerFrame.src = links.previewUrl; });
   }
 
   el.viewerFrame.addEventListener('load', () => {
-    if (el.viewerFrame.src && el.viewerFrame.src !== 'about:blank') {
-      el.viewerLoader.hidden = true;
-    }
+    if (el.viewerFrame.src && el.viewerFrame.src !== 'about:blank') el.viewerLoader.hidden = true;
   });
+  el.viewerClose.addEventListener('click', () => el.viewer.close());
+  el.viewer.addEventListener('close', () => { el.viewerFrame.src = 'about:blank'; });
 
-  el.closeViewerBtn.addEventListener('click', () => el.viewerDialog.close());
-  el.viewerDialog.addEventListener('close', () => {
-    el.viewerFrame.src = 'about:blank';
-    cleanupActiveBlob();
-    el.viewerDialog.returnValue = '';
-  });
+  // Older browsers without the closedby attribute: close when clicking the backdrop.
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    document.querySelectorAll('dialog[closedby="any"]').forEach((dialog) => {
+      dialog.addEventListener('click', (e) => {
+        if (e.target === dialog) dialog.close();
+      });
+    });
+  }
 
   /* ==================== SEARCH ==================== */
-  el.searchInput.addEventListener('input', () => {
-    state.search = el.searchInput.value;
-    el.clearSearchBtn.hidden = !state.search;
-    renderGrid();
+  el.search.addEventListener('input', () => {
+    state.search = el.search.value;
+    el.clear.hidden = !state.search;
+    renderList();
   });
 
   function clearSearch() {
     state.search = '';
-    state.selectedCategory = 'all';
-    el.searchInput.value = '';
-    el.clearSearchBtn.hidden = true;
-    renderCategories();
-    renderGrid();
-    el.searchInput.focus();
+    el.search.value = '';
+    el.clear.hidden = true;
+    renderList();
+    el.search.focus();
   }
-
-  el.clearSearchBtn.addEventListener('click', clearSearch);
-  el.emptyResetBtn.addEventListener('click', clearSearch);
+  el.clear.addEventListener('click', clearSearch);
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === '/' && !el.viewerDialog.open && !el.installGuideDialog.open && document.activeElement !== el.searchInput) {
+    const typing = /^(input|textarea|select)$/i.test(document.activeElement?.tagName || '');
+    if (e.key === '/' && !typing && !el.viewer.open) {
       e.preventDefault();
-      el.searchInput.focus();
+      el.search.focus();
     }
   });
 
-  /* ==================== PWA INSTALL & SERVICE WORKER ==================== */
-  function setupPWA() {
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
-
-    const ua = navigator.userAgent || '';
-    const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const isIOSSafari = isIOS && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua);
-
-    const isStandalone = () =>
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true;
-
-    let deferredPrompt = null;
-    const BANNER_DISMISSED_KEY = 'qualityInstallBannerDismissed';
-
-    function updateInstallUI() {
-      if (isStandalone()) {
-        el.headerInstallBtn.hidden = true;
-        el.installBanner.hidden = true;
-        return;
-      }
-
-      el.headerInstallBtn.hidden = false;
-
-      if (isIOS) {
-        el.installBannerTitle.textContent = 'ثبّت تطبيق الجودة على الآيفون بسهولة';
-        el.installBannerDesc.textContent = 'أضف التطبيق إلى الشاشة الرئيسية في 3 خطوات سريعة ليفتح كأيقونة مستقلة.';
-        el.bannerInstallBtnText.textContent = 'طريقة التثبيت';
-      } else if (deferredPrompt) {
-        el.installBannerTitle.textContent = 'ثبّت تطبيق الجودة على جهازك';
-        el.installBannerDesc.textContent = 'افتح ملفاتك بضغطة واحدة من الشاشة الرئيسية ويعمل بسرعة فائقة حتى بدون إنترنت.';
-        el.bannerInstallBtnText.textContent = 'تثبيت الآن';
-      } else {
-        el.installBannerTitle.textContent = 'ثبّت تطبيق الجودة على جهازك';
-        el.installBannerDesc.textContent = 'اجعل تطبيق الجودة على شاشتك الرئيسية للوصول الفوري لملفاتك.';
-        el.bannerInstallBtnText.textContent = 'تثبيت التطبيق';
-      }
-
-      let dismissed = false;
-      try { dismissed = sessionStorage.getItem(BANNER_DISMISSED_KEY) === '1'; } catch (_) {}
-      el.installBanner.hidden = dismissed;
-    }
-
-    function openInstallGuide(mode) {
-      if (mode === 'ios') {
-        el.installGuideTitle.textContent = 'تثبيت تطبيق الجودة على الآيفون';
-        el.installGuideSub.textContent = '3 خطوات بسيطة ويظهر كأيقونة على شاشتك الرئيسية';
-        el.iosGuideBody.hidden = false;
-        el.genericGuideBody.hidden = true;
-        el.iosNonSafariNote.hidden = isIOSSafari;
-      } else {
-        el.installGuideTitle.textContent = 'تثبيت تطبيق الجودة على جهازك';
-        el.installGuideSub.textContent = 'أضف التطبيق للشاشة الرئيسية للفتح الفوري';
-        el.iosGuideBody.hidden = true;
-        el.genericGuideBody.hidden = false;
-      }
-      el.installGuideDialog.showModal();
-    }
-
-    async function handleInstallClick() {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        try {
-          const choice = await deferredPrompt.userChoice;
-          if (choice.outcome === 'accepted') {
-            showToast('جارٍ تثبيت تطبيق الجودة...');
-          }
-        } catch (_) {}
-        deferredPrompt = null;
-        updateInstallUI();
-        return;
-      }
-
-      openInstallGuide(isIOS ? 'ios' : 'generic');
-    }
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      updateInstallUI();
-    });
-
-    window.addEventListener('appinstalled', () => {
-      deferredPrompt = null;
-      el.headerInstallBtn.hidden = true;
-      el.installBanner.hidden = true;
-      showToast('تم تثبيت تطبيق الجودة بنجاح ✓');
-    });
-
-    window.matchMedia('(display-mode: standalone)').addEventListener?.('change', updateInstallUI);
-
-    el.headerInstallBtn.addEventListener('click', handleInstallClick);
-    el.bannerInstallBtn.addEventListener('click', handleInstallClick);
-    el.dismissInstallBannerBtn.addEventListener('click', () => {
-      el.installBanner.hidden = true;
-      try { sessionStorage.setItem(BANNER_DISMISSED_KEY, '1'); } catch (_) {}
-    });
-
-    el.closeInstallGuideBtn.addEventListener('click', () => el.installGuideDialog.close());
-    el.installGuideDoneBtn.addEventListener('click', () => el.installGuideDialog.close());
-
-    updateInstallUI();
-  }
-
-  /* ==================== LOAD DATA & LIVE SYNC ==================== */
-  async function loadData() {
-    const hash = location.hash || '';
-    if (hash.startsWith('#share=')) {
-      try {
-        const data = Q.decodeSharePayload(hash.slice('#share='.length));
-        if (data && Array.isArray(data.items)) {
-          state.items = Q.sanitizeItems(data.items.filter((i) => i.sourceType !== 'upload'));
-          if (data.openMode === 'newtab') state.settings.openMode = 'newtab';
-          renderAll();
-          return;
-        }
-      } catch (_) {}
-    }
-
-    const loaded = await Q.loadUnifiedData();
-    state.items = loaded.items;
-    state.settings = loaded.settings;
+  /* ==================== LOAD (server first, saved copy while waiting) ==================== */
+  function apply(items, openMode) {
+    state.items = items;
+    state.openMode = openMode === 'newtab' ? 'newtab' : 'modal';
+    state.loaded = true;
     renderAll();
   }
 
-  window.addEventListener('storage', (e) => {
-    if (e.key === Q.STORAGE_ITEMS_KEY || e.key === Q.STORAGE_SETTINGS_KEY) {
-      const local = Q.readLocalStore();
-      if (local.items) state.items = local.items;
-      state.settings = local.settings;
-      renderAll();
-    }
-  });
+  async function load() {
+    const cached = H.readCache();
+    if (cached) apply(cached.items, cached.openMode);
+    else renderAll();
 
-  async function init() {
-    Q.setupDialogLightDismissFallback();
-    Q.listenThemeStorage();
-    setupPWA();
-    await loadData();
+    if (!H.hasEndpoint()) {
+      const fb = await H.fetchStaticFallback();
+      apply(fb ? fb.items : [], fb ? fb.openMode : 'modal');
+      return;
+    }
+
+    try {
+      const res = await H.fetchLibrary();
+      if (res && res.ok && Array.isArray(res.items)) {
+        const items = H.sanitizeItems(res.items);
+        H.writeCache(items, res.openMode);
+        apply(items, res.openMode);
+        setNotice('');
+        return;
+      }
+      if (H.isOldScript(res)) throw new Error('old-script');
+      throw new Error('bad-answer');
+    } catch (err) {
+      if (cached) {
+        setNotice('تعذّر التحديث الآن، وهذه آخر نسخة محفوظة على جهازك.', '', load);
+        return;
+      }
+      const fb = await H.fetchStaticFallback();
+      if (fb && fb.items.length) {
+        apply(fb.items, fb.openMode);
+        return;
+      }
+      apply([], 'modal');
+      setNotice('تعذّر تحميل الملفات. تأكد من الاتصال بالإنترنت ثم أعد المحاولة.', 'error', load);
+    }
   }
 
-  init();
+  /* ==================== INSTALL (PWA) ==================== */
+  function setupPWA() {
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+    }
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    let deferred = null;
+
+    const refresh = () => { el.installBtn.hidden = standalone(); };
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; refresh(); });
+    window.addEventListener('appinstalled', () => { deferred = null; refresh(); toast('تم تثبيت التطبيق'); });
+
+    el.installBtn.addEventListener('click', async () => {
+      if (deferred) {
+        deferred.prompt();
+        try { await deferred.userChoice; } catch (_) {}
+        deferred = null;
+        return;
+      }
+      el.iosSteps.hidden = !isIOS;
+      el.otherSteps.hidden = isIOS;
+      el.installDialog.showModal();
+    });
+    el.installDone.addEventListener('click', () => el.installDialog.close());
+    refresh();
+  }
+
+  setupPWA();
+  load();
 })();

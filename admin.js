@@ -1,711 +1,533 @@
 (() => {
   'use strict';
 
-  const Q = window.QualityApp;
+  const H = window.Hub;
+  const REMEMBER_KEY = 'hubAdminCode_v1';
+  const MAX_UPLOAD = 15 * 1024 * 1024;
 
-  const state = {
-    items: [],
-    settings: { openMode: 'modal' },
-    pendingUploadFile: null
-  };
+  const state = { items: [], openMode: 'modal', editingId: '', pendingFile: null, busy: false };
+  let code = '';
+  let lastTypedCode = '';
 
+  const $ = (id) => document.getElementById(id);
   const el = {
-    adminCounter: document.getElementById('adminCounter'),
-    adminListCount: document.getElementById('adminListCount'),
-    formModeBadge: document.getElementById('formModeBadge'),
-    formModeHeading: document.getElementById('formModeHeading'),
-
-    // Form
-    iconForm: document.getElementById('iconForm'),
-    editingId: document.getElementById('editingId'),
-    previewTileIcon: document.getElementById('previewTileIcon'),
-    previewTileName: document.getElementById('previewTileName'),
-    previewTileBadge: document.getElementById('previewTileBadge'),
-    fileNameInput: document.getElementById('fileNameInput'),
-    fileCategoryInput: document.getElementById('fileCategoryInput'),
-    sourceRadios: document.querySelectorAll('input[name="sourceType"]'),
-    linkSourceField: document.getElementById('linkSourceField'),
-    fileUrlInput: document.getElementById('fileUrlInput'),
-    driveDetectedNote: document.getElementById('driveDetectedNote'),
-    uploadSourceField: document.getElementById('uploadSourceField'),
-    uploadDropzone: document.getElementById('uploadDropzone'),
-    fileUploadInput: document.getElementById('fileUploadInput'),
-    uploadLabelText: document.getElementById('uploadLabelText'),
-    uploadFileInfo: document.getElementById('uploadFileInfo'),
-    uploadError: document.getElementById('uploadError'),
-    iconPickerGrid: document.getElementById('iconPickerGrid'),
-    colorPickerRow: document.getElementById('colorPickerRow'),
-    saveIconBtn: document.getElementById('saveIconBtn'),
-    cancelEditBtn: document.getElementById('cancelEditBtn'),
-
-    // List
-    adminItemsList: document.getElementById('adminItemsList'),
-    adminListEmpty: document.getElementById('adminListEmpty'),
-
-    // Publish & Backup
-    ghTokenInput: document.getElementById('ghTokenInput'),
-    publishGithubBtn: document.getElementById('publishGithubBtn'),
-    publishStatus: document.getElementById('publishStatus'),
-    copyShareLinkBtn: document.getElementById('copyShareLinkBtn'),
-    downloadDataJsonBtn: document.getElementById('downloadDataJsonBtn'),
-    importJsonInput: document.getElementById('importJsonInput'),
-    clearAllBtn: document.getElementById('clearAllBtn'),
-
-    // Settings
+    counter: $('adminCounter'), lockBtn: $('lockBtn'),
+    lockForm: $('lockForm'), codeInput: $('codeInput'), remember: $('rememberInput'), lockError: $('lockError'), lockSubmit: $('lockSubmit'),
+    setupCard: $('setupCard'), copyLib: $('copyLibBtn'), copyLine: $('copyLineBtn'), retrySetup: $('retrySetupBtn'),
+    panel: $('panel'), saveText: $('saveText'), saveState: $('saveState'), retrySave: $('retrySave'),
+    form: $('fileForm'), formHeading: $('formHeading'), nameInput: $('nameInput'), categoryInput: $('categoryInput'), categoryList: $('categoryList'),
+    sourceRadios: document.querySelectorAll('input[name="source"]'), uploadField: $('uploadField'), linkField: $('linkField'),
+    dropzone: $('dropzone'), fileInput: $('fileInput'), dropText: $('dropText'), dropInfo: $('dropInfo'), urlInput: $('urlInput'),
+    iconGrid: $('iconGrid'), formError: $('formError'), saveBtn: $('saveBtn'), cancelEdit: $('cancelEditBtn'),
     openModeRadios: document.querySelectorAll('input[name="openMode"]'),
-    themeRadios: document.querySelectorAll('input[name="themeMode"]'),
-
-    // Confirm
-    confirmDialog: document.getElementById('confirmDialog'),
-    confirmTitle: document.getElementById('confirmTitle'),
-    confirmDesc: document.getElementById('confirmDesc'),
-
-    toast: document.getElementById('toast')
+    rows: $('rows'), rowsEmpty: $('rowsEmpty'), listCount: $('listCount'),
+    exportBtn: $('exportBtn'), importInput: $('importInput'),
+    confirm: $('confirmDialog'), confirmTitle: $('confirmTitle'), confirmDesc: $('confirmDesc'), confirmYes: $('confirmYes'), confirmNo: $('confirmNo'),
+    toast: $('toast')
   };
+
+  const DEFAULT_DROP = 'اختر ملف PDF أو اسحبه هنا';
+  const DEFAULT_INFO = 'حتى 15 ميجابايت — يُحفظ على Google Drive ويظهر لجميع المستخدمين';
 
   let toastTimer = null;
-  function showToast(msg) {
+  function toast(msg) {
     clearTimeout(toastTimer);
     el.toast.textContent = msg;
     el.toast.hidden = false;
-    toastTimer = setTimeout(() => { el.toast.hidden = true; }, 3000);
+    toastTimer = setTimeout(() => { el.toast.hidden = true; }, 2600);
   }
 
-  /* ==================== PERSISTENCE ==================== */
-  function persistAll() {
-    Q.saveLocalStore(state.items, state.settings);
+  /* ==================== SCREENS ==================== */
+  function showLock(message) {
+    code = '';
+    el.panel.hidden = true;
+    el.setupCard.hidden = true;
+    el.lockForm.hidden = false;
+    el.lockBtn.hidden = true;
+    el.counter.textContent = 'أدخل الكود للبدء';
+    el.lockError.textContent = message || '';
   }
 
-  /* ==================== PICKERS & LIVE PREVIEW ==================== */
-  function buildPickers() {
-    el.iconPickerGrid.innerHTML = Q.ICONS.map((icon, idx) => `
-      <label class="icon-choice">
-        <input type="radio" name="iconShape" value="${icon.id}" ${idx === 0 ? 'checked' : ''}>
-        <span class="icon-choice-card">
-          ${icon.svg}
-          <span>${icon.label}</span>
-        </span>
-      </label>
-    `).join('');
-
-    el.colorPickerRow.innerHTML = Q.COLORS.map((color, idx) => `
-      <label class="color-choice" title="${color.label}">
-        <input type="radio" name="iconColor" value="${color.id}" ${idx === 0 ? 'checked' : ''}>
-        <span class="color-swatch" data-color="${color.id}" aria-label="${color.label}"></span>
-      </label>
-    `).join('');
-
-    el.iconPickerGrid.addEventListener('change', updateLivePreview);
-    el.colorPickerRow.addEventListener('change', updateLivePreview);
+  function showSetup() {
+    el.panel.hidden = true;
+    el.lockForm.hidden = true;
+    el.setupCard.hidden = false;
   }
 
-  function getSelectedRadio(name, fallback) {
-    const checked = el.iconForm.querySelector(`input[name="${name}"]:checked`);
-    return checked ? checked.value : fallback;
+  function showPanel() {
+    el.lockForm.hidden = true;
+    el.setupCard.hidden = true;
+    el.panel.hidden = false;
+    el.lockBtn.hidden = false;
+    setSave('', '');
+    renderAll();
   }
 
-  function setSelectedRadio(name, value) {
-    const target = el.iconForm.querySelector(`input[name="${name}"][value="${value}"]`);
-    if (target) target.checked = true;
+  /* ==================== SAVE STATE ==================== */
+  function setSave(text, kind, canRetry) {
+    el.saveText.textContent = text;
+    el.saveState.className = 'save-state' + (kind ? ` is-${kind}` : '');
+    el.retrySave.hidden = !canRetry;
   }
 
-  function updateLivePreview() {
-    const name = el.fileNameInput.value.trim() || 'اسم الملف';
-    const iconId = getSelectedRadio('iconShape', 'file-text');
-    const colorId = getSelectedRadio('iconColor', 'blue');
-    const sourceType = getSelectedRadio('sourceType', 'link');
+  const AUTH_MSG = {
+    bad: 'الكود غير صحيح.',
+    locked: 'محاولات خاطئة كثيرة. جرّب بعد 5 دقائق.',
+    notset: 'كود التحكم لم يُضبط بعد داخل Apps Script (ADMIN_CODE).'
+  };
 
-    el.previewTileIcon.dataset.color = colorId;
-    el.previewTileIcon.innerHTML = Q.getIconSvg(iconId);
-    el.previewTileName.textContent = name;
+  function authFailed(res) {
+    try { sessionStorage.removeItem(REMEMBER_KEY); localStorage.removeItem(REMEMBER_KEY); } catch (_) {}
+    showLock(AUTH_MSG[res.auth] || 'غير مسموح.');
+  }
 
-    if (sourceType === 'upload') {
-      el.previewTileBadge.textContent = 'ملف مرفوع';
-    } else if (Q.extractDriveId(el.fileUrlInput.value.trim())) {
-      el.previewTileBadge.textContent = 'Google Drive';
-    } else {
-      el.previewTileBadge.textContent = 'رابط PDF';
+  /* ==================== SERVER ==================== */
+  let saveChain = Promise.resolve();
+  let saveTimer = null;
+
+  function persist(immediate) {
+    clearTimeout(saveTimer);
+    if (!immediate) {
+      setSave('جارٍ الحفظ…', '');
+      saveTimer = setTimeout(() => { enqueueSave(); }, 700);
+      return Promise.resolve(true);
     }
+    return enqueueSave();
   }
 
-  function toggleSourceFields() {
-    const sourceType = getSelectedRadio('sourceType', 'link');
-    const isLink = sourceType === 'link';
-    el.linkSourceField.hidden = !isLink;
-    el.uploadSourceField.hidden = isLink;
-    el.fileUrlInput.required = isLink;
-    el.uploadError.classList.remove('visible');
-    updateLivePreview();
+  function enqueueSave() {
+    saveChain = saveChain.then(doSave);
+    return saveChain;
   }
 
-  /* ==================== RENDER LIST ==================== */
-  function makeMiniBtn(label, svgMarkup, isDanger = false) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'mini-btn' + (isDanger ? ' danger' : '');
-    btn.title = label;
-    btn.setAttribute('aria-label', label);
-    btn.innerHTML = svgMarkup;
-    return btn;
-  }
-
-  function renderList() {
-    const total = state.items.length;
-    el.adminCounter.textContent = total === 1 ? 'ملف واحد' : total === 2 ? 'ملفان' : `${total} ملفات`;
-    el.adminListCount.textContent = String(total);
-
-    el.adminItemsList.innerHTML = '';
-    if (total === 0) {
-      el.adminListEmpty.hidden = false;
-      return;
-    }
-    el.adminListEmpty.hidden = true;
-
-    const frag = document.createDocumentFragment();
-    state.items.forEach((item, index) => {
-      const row = document.createElement('div');
-      row.className = 'admin-item';
-
-      const iconDiv = document.createElement('div');
-      iconDiv.className = 'admin-item-icon';
-      iconDiv.dataset.color = item.color || 'blue';
-      iconDiv.innerHTML = Q.getIconSvg(item.icon);
-
-      const infoDiv = document.createElement('div');
-      infoDiv.className = 'admin-item-info';
-
-      const nameDiv = document.createElement('div');
-      nameDiv.className = 'admin-item-name';
-      nameDiv.textContent = item.name;
-
-      const subDiv = document.createElement('div');
-      subDiv.className = 'admin-item-sub';
-      const parts = [Q.getSourceLabel(item)];
-      if (item.category) parts.push(item.category);
-      if (item.fileSize) parts.push(Q.formatBytes(item.fileSize));
-      subDiv.textContent = parts.join(' • ');
-
-      infoDiv.append(nameDiv, subDiv);
-
-      const actionsDiv = document.createElement('div');
-      actionsDiv.className = 'admin-item-actions';
-
-      if (index > 0) {
-        const upBtn = makeMiniBtn('تحريك لأعلى', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="18 15 12 9 6 15"/></svg>`);
-        upBtn.addEventListener('click', () => moveItem(index, -1));
-        actionsDiv.appendChild(upBtn);
+  async function doSave() {
+    setSave('جارٍ الحفظ…', '');
+    try {
+      const res = await H.adminCall(code, { do: 'save', items: state.items, openMode: state.openMode }, 60000);
+      if (res && res.ok) {
+        setSave('تم الحفظ — التغييرات ظاهرة للجميع الآن ✓', 'ok');
+        return true;
       }
+      if (res && res.auth) { authFailed(res); return false; }
+      setSave('لم يتم الحفظ. حاول مرة أخرى.', 'error', true);
+      return false;
+    } catch (_) {
+      setSave('لم يتم الحفظ — تعذّر الاتصال بالخادم.', 'error', true);
+      return false;
+    }
+  }
 
-      if (index < total - 1) {
-        const downBtn = makeMiniBtn('تحريك لأسفل', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>`);
-        downBtn.addEventListener('click', () => moveItem(index, 1));
-        actionsDiv.appendChild(downBtn);
+  el.retrySave.addEventListener('click', () => { persist(true); });
+
+  function readBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const UPLOAD_ERRORS = {
+    'too big': 'الملف كبير. الحد الأقصى 15 ميجابايت — أو استخدم رابط Drive.',
+    'not a pdf': 'الملف ليس PDF صالحاً.',
+    'sharing blocked': 'حساب Google لا يسمح بمشاركة الملفات بالرابط. استخدم رابط Drive بدلاً من الرفع.'
+  };
+
+  /* ==================== UNLOCK ==================== */
+  async function unlock(typed, silent) {
+    el.lockError.textContent = '';
+    el.lockSubmit.disabled = true;
+    el.lockSubmit.textContent = 'جارٍ التحقق…';
+    try {
+      const res = await H.adminCall(typed, { do: 'check' }, 40000);
+      if (res && res.ok && Array.isArray(res.items)) {
+        code = typed;
+        state.items = H.sanitizeItems(res.items);
+        state.openMode = res.openMode === 'newtab' ? 'newtab' : 'modal';
+        try {
+          sessionStorage.setItem(REMEMBER_KEY, typed);
+          if (el.remember.checked) localStorage.setItem(REMEMBER_KEY, typed);
+        } catch (_) {}
+        showPanel();
+        return true;
       }
-
-      const editBtn = makeMiniBtn('تعديل', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`);
-      editBtn.addEventListener('click', () => startEditingItem(item));
-      actionsDiv.appendChild(editBtn);
-
-      const delBtn = makeMiniBtn('حذف', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>`, true);
-      delBtn.addEventListener('click', () => confirmDeleteItem(item));
-      actionsDiv.appendChild(delBtn);
-
-      row.append(iconDiv, infoDiv, actionsDiv);
-      frag.appendChild(row);
-    });
-
-    el.adminItemsList.appendChild(frag);
-  }
-
-  /* ==================== FORM CRUD ==================== */
-  function resetForm() {
-    el.iconForm.reset();
-    el.editingId.value = '';
-    state.pendingUploadFile = null;
-    el.formModeBadge.textContent = 'جديد';
-    el.formModeHeading.textContent = 'أيقونة جديدة';
-    el.saveIconBtn.textContent = 'حفظ وإضافة الأيقونة';
-    el.cancelEditBtn.hidden = true;
-    el.driveDetectedNote.hidden = true;
-    el.uploadLabelText.textContent = 'اضغط لاختيار ملف PDF أو اسحبه هنا';
-    el.uploadFileInfo.textContent = 'PDF فقط';
-    el.uploadError.classList.remove('visible');
-    setSelectedRadio('sourceType', 'link');
-    setSelectedRadio('iconShape', 'file-text');
-    setSelectedRadio('iconColor', 'blue');
-    toggleSourceFields();
-    updateLivePreview();
-  }
-
-  function startEditingItem(item) {
-    resetForm();
-    el.editingId.value = item.id;
-    el.formModeBadge.textContent = 'تعديل';
-    el.formModeHeading.textContent = 'تعديل الأيقونة';
-    el.saveIconBtn.textContent = 'حفظ التعديلات';
-    el.cancelEditBtn.hidden = false;
-
-    el.fileNameInput.value = item.name || '';
-    el.fileCategoryInput.value = item.category || '';
-    setSelectedRadio('sourceType', item.sourceType === 'upload' ? 'upload' : 'link');
-    setSelectedRadio('iconShape', item.icon || 'file-text');
-    setSelectedRadio('iconColor', item.color || 'blue');
-
-    if (item.sourceType === 'upload') {
-      el.uploadLabelText.textContent = item.fileName ? `الملف الحالي: ${item.fileName}` : 'ملف PDF محفوظ حالياً';
-      el.uploadFileInfo.textContent = item.fileSize ? `${Q.formatBytes(item.fileSize)} — اضغط لتغييره (اختياري)` : 'اضغط لاستبداله بملف آخر';
-    } else {
-      el.fileUrlInput.value = item.url || '';
-      el.driveDetectedNote.hidden = !Q.extractDriveId(item.url);
+      if (H.isOldScript(res)) { showSetup(); return false; }
+      if (res && res.auth) {
+        if (silent) { showLock(''); try { sessionStorage.removeItem(REMEMBER_KEY); localStorage.removeItem(REMEMBER_KEY); } catch (_) {} }
+        else authFailed(res);
+        return false;
+      }
+      if (!silent) el.lockError.textContent = 'ردّ غير متوقع من الخادم. تأكد من نشر آخر نسخة من السكربت.';
+    } catch (_) {
+      if (!silent) el.lockError.textContent = 'تعذّر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى.';
+    } finally {
+      el.lockSubmit.disabled = false;
+      el.lockSubmit.textContent = 'دخول';
     }
-
-    toggleSourceFields();
-    updateLivePreview();
-    el.fileNameInput.focus();
-    el.fileNameInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return false;
   }
 
-  function handleSelectedPdfFile(file) {
-    if (!file) return;
-    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-    if (!isPdf) {
-      showToast('يرجى اختيار ملف بصيغة PDF فقط.');
-      return;
-    }
-    state.pendingUploadFile = file;
-    el.uploadLabelText.textContent = file.name;
-    el.uploadFileInfo.textContent = Q.formatBytes(file.size);
-    el.uploadError.classList.remove('visible');
-
-    if (!el.fileNameInput.value.trim()) {
-      el.fileNameInput.value = file.name.replace(/\.pdf$/i, '');
-      updateLivePreview();
-    }
-  }
-
-  el.fileUploadInput.addEventListener('change', () => {
-    handleSelectedPdfFile(el.fileUploadInput.files?.[0]);
-  });
-
-  ['dragenter', 'dragover'].forEach((evt) => {
-    el.uploadDropzone.addEventListener(evt, (e) => {
-      e.preventDefault();
-      el.uploadDropzone.classList.add('dragover');
-    });
-  });
-
-  ['dragleave', 'drop'].forEach((evt) => {
-    el.uploadDropzone.addEventListener(evt, (e) => {
-      e.preventDefault();
-      el.uploadDropzone.classList.remove('dragover');
-    });
-  });
-
-  el.uploadDropzone.addEventListener('drop', (e) => {
-    handleSelectedPdfFile(e.dataTransfer?.files?.[0]);
-  });
-
-  el.iconForm.addEventListener('submit', async (e) => {
+  el.lockForm.addEventListener('submit', (e) => {
     e.preventDefault();
+    const typed = el.codeInput.value;
+    if (!typed) { el.lockError.textContent = 'اكتب الكود أولاً.'; return; }
+    lastTypedCode = typed;
+    unlock(typed, false);
+  });
 
-    const name = el.fileNameInput.value.trim();
-    const category = el.fileCategoryInput.value.trim();
-    const sourceType = getSelectedRadio('sourceType', 'link');
-    const icon = getSelectedRadio('iconShape', 'file-text');
-    const color = getSelectedRadio('iconColor', 'blue');
-    const editId = el.editingId.value;
-    const existingItem = editId ? state.items.find((i) => i.id === editId) : null;
+  el.lockBtn.addEventListener('click', () => {
+    try { sessionStorage.removeItem(REMEMBER_KEY); localStorage.removeItem(REMEMBER_KEY); } catch (_) {}
+    el.codeInput.value = '';
+    showLock('');
+  });
 
-    if (!el.fileNameInput.checkValidity() || !name) {
-      el.fileNameInput.reportValidity?.();
-      el.fileNameInput.focus();
+  el.retrySetup.addEventListener('click', async () => {
+    const ok = await unlock(lastTypedCode || code, false);
+    if (!ok && !el.setupCard.hidden) toast('لسه السكربت القديم شغال. تأكد من Deploy ← New version.');
+  });
+
+  async function copyText(text, okMsg) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(okMsg);
+    } catch (_) {
+      window.prompt('انسخ النص:', text);
+    }
+  }
+
+  el.copyLine.addEventListener('click', () => copyText('d.action === "lib" ? lib_(d) :', 'تم نسخ السطر'));
+  el.copyLib.addEventListener('click', async () => {
+    try {
+      const res = await fetch('./apps-script/Library.gs', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('missing');
+      await copyText(await res.text(), 'تم نسخ كود Library.gs — الصقه في ملف Library الجديد');
+    } catch (_) {
+      toast('تعذّر نسخ الكود. افتح apps-script/Library.gs من GitHub وانسخه.');
+    }
+  });
+
+  /* ==================== RENDER ==================== */
+  function renderIconGrid(selected) {
+    el.iconGrid.textContent = '';
+    H.ICONS.forEach((icon) => {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'icon';
+      input.value = icon.id;
+      input.className = 'visually-hidden';
+      input.checked = icon.id === (selected || 'file-text');
+      const span = document.createElement('span');
+      span.innerHTML = icon.svg;
+      span.append(icon.label);
+      label.append(input, span);
+      el.iconGrid.appendChild(label);
+    });
+  }
+
+  function selectedValue(name, fallback) {
+    const r = document.querySelector(`input[name="${name}"]:checked`);
+    return r ? r.value : fallback;
+  }
+
+  function setRadio(name, value) {
+    const r = document.querySelector(`input[name="${name}"][value="${value}"]`);
+    if (r) r.checked = true;
+  }
+
+  function renderCategories() {
+    const cats = [...new Set(state.items.map((i) => i.category.trim()).filter(Boolean))];
+    el.categoryList.textContent = '';
+    cats.forEach((c) => {
+      const o = document.createElement('option');
+      o.value = c;
+      el.categoryList.appendChild(o);
+    });
+  }
+
+  function iconButton(label, path, onClick, extraClass) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'icon-btn' + (extraClass ? ` ${extraClass}` : '');
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function renderRows() {
+    const total = state.items.length;
+    el.listCount.textContent = String(total);
+    el.counter.textContent = H.countLabel(total);
+    el.rows.textContent = '';
+    el.rowsEmpty.hidden = total > 0;
+    el.rows.hidden = total === 0;
+
+    state.items.forEach((item, index) => {
+      const li = document.createElement('li');
+      li.className = 'row';
+
+      const icon = document.createElement('span');
+      icon.className = 'file-icon';
+      icon.innerHTML = H.iconSvg(item.icon);
+
+      const info = document.createElement('div');
+      info.className = 'row-info';
+      const strong = document.createElement('strong');
+      strong.textContent = item.name;
+      const small = document.createElement('small');
+      small.textContent = [item.category || 'بدون تصنيف', item.fileId ? 'ملف مرفوع' : 'رابط', H.formatBytes(item.size)].filter(Boolean).join(' · ');
+      info.append(strong, small);
+
+      const actions = document.createElement('div');
+      actions.className = 'row-actions';
+      const up = iconButton('تحريك لأعلى', '<polyline points="18 15 12 9 6 15"/>', () => move(index, -1));
+      const down = iconButton('تحريك لأسفل', '<polyline points="6 9 12 15 18 9"/>', () => move(index, 1));
+      up.disabled = index === 0;
+      down.disabled = index === total - 1;
+      const edit = iconButton('تعديل', '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>', () => startEdit(item));
+      const del = iconButton('حذف', '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>', () => askDelete(item), 'danger');
+      actions.append(up, down, edit, del);
+
+      li.append(icon, info, actions);
+      el.rows.appendChild(li);
+    });
+  }
+
+  function renderAll() {
+    renderRows();
+    renderCategories();
+    el.openModeRadios.forEach((r) => { r.checked = r.value === state.openMode; });
+  }
+
+  /* ==================== FORM ==================== */
+  function toggleSource() {
+    const upload = selectedValue('source', 'upload') === 'upload';
+    el.uploadField.hidden = !upload;
+    el.linkField.hidden = upload;
+    el.formError.textContent = '';
+  }
+  el.sourceRadios.forEach((r) => r.addEventListener('change', toggleSource));
+
+  function resetForm() {
+    el.form.reset();
+    state.editingId = '';
+    state.pendingFile = null;
+    el.formHeading.textContent = 'إضافة ملف';
+    el.saveBtn.textContent = 'إضافة الملف';
+    el.cancelEdit.hidden = true;
+    el.dropText.textContent = DEFAULT_DROP;
+    el.dropInfo.textContent = DEFAULT_INFO;
+    el.formError.textContent = '';
+    setRadio('source', 'upload');
+    renderIconGrid('file-text');
+    toggleSource();
+  }
+
+  function startEdit(item) {
+    resetForm();
+    state.editingId = item.id;
+    el.formHeading.textContent = 'تعديل الملف';
+    el.saveBtn.textContent = 'حفظ التعديلات';
+    el.cancelEdit.hidden = false;
+    el.nameInput.value = item.name;
+    el.categoryInput.value = item.category;
+    renderIconGrid(item.icon);
+    if (item.fileId) {
+      setRadio('source', 'upload');
+      el.dropText.textContent = item.fileName || 'ملف PDF محفوظ';
+      el.dropInfo.textContent = 'اختر ملفاً آخر لاستبداله، أو اتركه كما هو';
+    } else {
+      setRadio('source', 'link');
+      el.urlInput.value = item.url;
+    }
+    toggleSource();
+    el.nameInput.focus();
+    el.form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  el.cancelEdit.addEventListener('click', resetForm);
+
+  function pickFile(file) {
+    if (!file) return;
+    if (!(file.type === 'application/pdf' || /\.pdf$/i.test(file.name))) {
+      el.formError.textContent = 'اختر ملفاً بصيغة PDF فقط.';
       return;
     }
+    if (file.size > MAX_UPLOAD) {
+      el.formError.textContent = 'الملف أكبر من 15 ميجابايت. استخدم رابط Drive بدلاً من الرفع.';
+      return;
+    }
+    state.pendingFile = file;
+    el.formError.textContent = '';
+    el.dropText.textContent = file.name;
+    el.dropInfo.textContent = H.formatBytes(file.size);
+    if (!el.nameInput.value.trim()) el.nameInput.value = file.name.replace(/\.pdf$/i, '').slice(0, 70);
+  }
 
-    if (sourceType === 'link') {
-      const urlVal = el.fileUrlInput.value.trim();
-      if (!el.fileUrlInput.checkValidity() || !Q.isSafeUrl(urlVal)) {
-        el.fileUrlInput.reportValidity?.();
-        el.fileUrlInput.focus();
+  el.fileInput.addEventListener('change', () => pickFile(el.fileInput.files && el.fileInput.files[0]));
+  ['dragenter', 'dragover'].forEach((evt) => el.dropzone.addEventListener(evt, (e) => { e.preventDefault(); el.dropzone.classList.add('dragover'); }));
+  ['dragleave', 'drop'].forEach((evt) => el.dropzone.addEventListener(evt, (e) => { e.preventDefault(); el.dropzone.classList.remove('dragover'); }));
+  el.dropzone.addEventListener('drop', (e) => pickFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]));
+
+  function setBusy(on, label) {
+    state.busy = on;
+    el.saveBtn.disabled = on;
+    if (on) el.saveBtn.textContent = label;
+    else el.saveBtn.textContent = state.editingId ? 'حفظ التعديلات' : 'إضافة الملف';
+  }
+
+  el.form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (state.busy) return;
+    el.formError.textContent = '';
+
+    const name = el.nameInput.value.trim();
+    const category = el.categoryInput.value.trim();
+    const source = selectedValue('source', 'upload');
+    const icon = selectedValue('icon', 'file-text');
+    const existing = state.editingId ? state.items.find((i) => i.id === state.editingId) : null;
+
+    if (!name) { el.formError.textContent = 'اكتب اسم الملف.'; el.nameInput.focus(); return; }
+
+    let url = '';
+    let fileId = '';
+    let fileName = '';
+    let size = 0;
+
+    if (source === 'link') {
+      url = el.urlInput.value.trim();
+      if (!/^https?:\/\//i.test(url) || !H.isSafeUrl(url)) {
+        el.formError.textContent = 'اكتب رابطاً صحيحاً يبدأ بـ https://';
+        el.urlInput.focus();
         return;
       }
-    } else {
-      const hasExistingUpload = existingItem && existingItem.sourceType === 'upload';
-      if (!state.pendingUploadFile && !hasExistingUpload) {
-        el.uploadError.classList.add('visible');
+    } else if (!state.pendingFile) {
+      if (existing && existing.fileId) {
+        ({ url, fileId, fileName, size } = existing);
+      } else {
+        el.formError.textContent = 'اختر ملف PDF أولاً.';
         return;
       }
     }
-
-    const itemId = existingItem ? existingItem.id : Q.uid();
-    const newItem = {
-      id: itemId,
-      name,
-      category,
-      sourceType,
-      icon,
-      color,
-      url: sourceType === 'link' ? el.fileUrlInput.value.trim() : '',
-      fileName: sourceType === 'upload' ? (state.pendingUploadFile?.name || existingItem?.fileName || `${name}.pdf`) : '',
-      fileSize: sourceType === 'upload' ? (state.pendingUploadFile?.size || existingItem?.fileSize || 0) : 0
-    };
 
     try {
-      if (sourceType === 'upload' && state.pendingUploadFile) {
-        await Q.FileStore.save(itemId, state.pendingUploadFile);
-      } else if (existingItem && existingItem.sourceType === 'upload' && sourceType === 'link') {
-        await Q.FileStore.remove(itemId);
+      if (source === 'upload' && state.pendingFile) {
+        setBusy(true, 'جارٍ رفع الملف…');
+        const data = await readBase64(state.pendingFile);
+        const up = await H.adminCall(code, { do: 'upload', name: state.pendingFile.name, data }, 180000);
+        if (up && up.auth) { setBusy(false); authFailed(up); return; }
+        if (!up || !up.ok) {
+          el.formError.textContent = UPLOAD_ERRORS[up && up.error] || 'تعذّر رفع الملف. جرّب ملفاً أصغر أو استخدم رابط Drive.';
+          setBusy(false);
+          return;
+        }
+        ({ url, fileId, fileName, size } = up);
       }
     } catch (_) {
-      showToast('حدث خطأ أثناء حفظ ملف PDF في المتصفح.');
+      el.formError.textContent = 'انقطع الاتصال أثناء الرفع. حاول مرة أخرى.';
+      setBusy(false);
       return;
     }
 
-    if (existingItem) {
-      const idx = state.items.findIndex((i) => i.id === itemId);
-      if (idx !== -1) state.items[idx] = newItem;
-      showToast('تم حفظ التعديلات بنجاح');
-    } else {
-      state.items.unshift(newItem);
-      showToast('تمت إضافة الأيقونة بنجاح');
-    }
+    const item = { id: existing ? existing.id : H.uid(), name, category, url, icon, fileId, fileName, size };
+    if (existing) state.items[state.items.findIndex((i) => i.id === existing.id)] = item;
+    else state.items.push(item);
 
-    persistAll();
-    renderList();
+    setBusy(true, 'جارٍ الحفظ…');
+    renderAll();
+    const saved = await persist(true);
+    setBusy(false);
+    if (saved) toast(existing ? 'تم حفظ التعديلات' : 'تمت إضافة الملف');
     resetForm();
   });
 
-  function moveItem(index, delta) {
+  /* ==================== LIST ACTIONS ==================== */
+  function move(index, delta) {
     const target = index + delta;
     if (target < 0 || target >= state.items.length) return;
     const [moved] = state.items.splice(index, 1);
     state.items.splice(target, 0, moved);
-    persistAll();
-    renderList();
+    renderRows();
+    persist(false);
   }
 
-  /* ==================== CONFIRM DIALOG ==================== */
-  let pendingConfirmAction = null;
-
-  function openConfirm(title, desc, onConfirm) {
+  let confirmAction = null;
+  function askConfirm(title, desc, yesLabel, action) {
     el.confirmTitle.textContent = title;
     el.confirmDesc.textContent = desc;
-    pendingConfirmAction = onConfirm;
-    el.confirmDialog.showModal();
+    el.confirmYes.textContent = yesLabel;
+    confirmAction = action;
+    el.confirm.showModal();
   }
-
-  el.confirmDialog.addEventListener('close', async () => {
-    const choice = el.confirmDialog.returnValue;
-    el.confirmDialog.returnValue = '';
-    const action = pendingConfirmAction;
-    pendingConfirmAction = null;
-    if (choice === 'confirm' && action) await action();
+  el.confirmNo.addEventListener('click', () => { confirmAction = null; el.confirm.close(); });
+  el.confirmYes.addEventListener('click', () => {
+    const action = confirmAction;
+    confirmAction = null;
+    el.confirm.close();
+    if (action) action();
   });
 
-  function confirmDeleteItem(item) {
-    openConfirm(
-      'حذف الأيقونة',
-      `هل تريد حذف "${item.name}" من تطبيق الجودة؟`,
-      async () => {
-        state.items = state.items.filter((i) => i.id !== item.id);
-        if (item.sourceType === 'upload') {
-          try { await Q.FileStore.remove(item.id); } catch (_) {}
-        }
-        persistAll();
-        renderList();
-        showToast('تم حذف الأيقونة');
-      }
-    );
+  function askDelete(item) {
+    askConfirm('حذف الملف', `هل تريد حذف «${item.name}» نهائياً؟${item.fileId ? ' سيُنقل الملف المرفوع إلى سلة Google Drive.' : ''}`, 'نعم، حذف', async () => {
+      state.items = state.items.filter((i) => i.id !== item.id);
+      if (state.editingId === item.id) resetForm();
+      renderAll();
+      if (await persist(true)) toast('تم الحذف');
+    });
   }
 
-  /* ==================== PUBLISH TO GITHUB (data.json) ==================== */
-  function buildPublishPayload() {
-    const publicItems = state.items
-      .filter((i) => i.sourceType === 'link' && Q.isSafeUrl(i.url))
-      .map(({ id, name, category, sourceType, url, icon, color }) => ({
-        id, name, category, sourceType, url, icon, color
-      }));
+  /* ==================== SETTINGS & BACKUP ==================== */
+  el.openModeRadios.forEach((r) => r.addEventListener('change', () => {
+    if (!r.checked) return;
+    state.openMode = r.value;
+    persist(false);
+  }));
 
-    return {
-      title: Q.APP_NAME,
-      updatedAt: new Date().toISOString(),
-      openMode: state.settings.openMode,
-      items: publicItems
-    };
-  }
-
-  function showPublishStatus(text, isError = false) {
-    el.publishStatus.textContent = text;
-    el.publishStatus.className = 'publish-status' + (isError ? ' is-error' : ' is-success');
-    el.publishStatus.hidden = false;
-  }
-
-  el.ghTokenInput.addEventListener('input', () => {
-    const val = el.ghTokenInput.value.trim();
-    try {
-      if (val) localStorage.setItem(Q.STORAGE_GH_TOKEN_KEY, val);
-      else localStorage.removeItem(Q.STORAGE_GH_TOKEN_KEY);
-    } catch (_) {}
-  });
-
-  el.publishGithubBtn.addEventListener('click', async () => {
-    const token = el.ghTokenInput.value.trim();
-    if (!token) {
-      showPublishStatus('يرجى إدخال GitHub Token أولاً، أو استخدم «نسخ رابط مشاركة سريع» بالأسفل.', true);
-      el.ghTokenInput.focus();
-      return;
-    }
-
-    const payload = buildPublishPayload();
-    const apiUrl = `https://api.github.com/repos/${Q.GITHUB_OWNER}/${Q.GITHUB_REPO}/contents/data.json`;
-
-    el.publishGithubBtn.disabled = true;
-    el.publishGithubBtn.textContent = 'جارٍ النشر...';
-    el.publishStatus.hidden = true;
-
-    try {
-      // 1. Get current SHA of data.json
-      let sha = undefined;
-      const getRes = await fetch(apiUrl, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: 'application/vnd.github+json'
-        }
-      });
-      if (getRes.ok) {
-        const meta = await getRes.json();
-        sha = meta.sha;
-      } else if (getRes.status === 401 || getRes.status === 403) {
-        throw new Error('الـ Token غير صحيح أو لا يملك صلاحية التعديل على المستودع.');
-      }
-
-      // 2. Encode UTF-8 JSON to Base64
-      const jsonStr = JSON.stringify(payload, null, 2) + '\n';
-      const bytes = new TextEncoder().encode(jsonStr);
-      let binary = '';
-      bytes.forEach((b) => { binary += String.fromCharCode(b); });
-      const contentB64 = btoa(binary);
-
-      // 3. Commit updated data.json
-      const putRes = await fetch(apiUrl, {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: 'application/vnd.github+json',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          message: `Update Quality app icons (${payload.items.length} items)`,
-          content: contentB64,
-          sha
-        })
-      });
-
-      if (!putRes.ok) {
-        const errData = await putRes.json().catch(() => ({}));
-        throw new Error(errData.message || 'فشل تحديث الملف على GitHub.');
-      }
-
-      persistAll();
-      showPublishStatus(`✓ تم النشر بنجاح (${payload.items.length} ملفات)! ستظهر التعديلات للجميع خلال 20-30 ثانية.`);
-      showToast('تم نشر التعديلات للجميع ✓');
-    } catch (err) {
-      showPublishStatus(err.message || 'حدث خطأ أثناء النشر.', true);
-    } finally {
-      el.publishGithubBtn.disabled = false;
-      el.publishGithubBtn.textContent = 'نشر التعديلات للجميع على الرابط الرئيسي';
-    }
-  });
-
-  /* ==================== SHARE LINK & JSON BACKUP ==================== */
-  el.copyShareLinkBtn.addEventListener('click', async () => {
-    const payload = buildPublishPayload();
-    if (payload.items.length === 0) {
-      showToast('لا توجد روابط Drive أو روابط PDF لمشاركتها.');
-      return;
-    }
-    const encoded = Q.encodeSharePayload(payload);
-    const baseUrl = new URL('./', location.href).href;
-    const shareUrl = `${baseUrl}#share=${encoded}`;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      showToast('تم نسخ رابط المشاركة السريع ✓');
-    } catch (_) {
-      prompt('انسخ رابط المشاركة:', shareUrl);
-    }
-  });
-
-  el.downloadDataJsonBtn.addEventListener('click', () => {
-    const payload = buildPublishPayload();
+  el.exportBtn.addEventListener('click', () => {
+    const payload = { title: H.APP_NAME, updatedAt: new Date().toISOString(), openMode: state.openMode, items: state.items };
     const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'data.json';
+    a.download = 'aljawda-library.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast('تم تحميل ملف data.json');
   });
 
-  el.importJsonInput.addEventListener('change', async () => {
-    const file = el.importJsonInput.files?.[0];
+  el.importInput.addEventListener('change', async () => {
+    const file = el.importInput.files && el.importInput.files[0];
+    el.importInput.value = '';
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
-      const list = Array.isArray(parsed) ? parsed : parsed.items;
-      if (!Array.isArray(list)) throw new Error('invalid');
-      state.items = Q.sanitizeItems(list);
-      if (parsed.openMode === 'newtab' || parsed.openMode === 'modal') {
-        state.settings.openMode = parsed.openMode;
-      }
-      persistAll();
-      syncSettingsUI();
-      renderList();
-      showToast(`تم استيراد ${state.items.length} أيقونة بنجاح`);
+      const items = H.sanitizeItems(Array.isArray(parsed) ? parsed : parsed.items);
+      if (!items.length) { toast('الملف لا يحتوي على ملفات صالحة.'); return; }
+      askConfirm('استيراد قائمة', `سيتم استبدال القائمة الحالية بـ ${items.length} ملف. هل تريد المتابعة؟`, 'نعم، استبدال', async () => {
+        state.items = items;
+        renderAll();
+        if (await persist(true)) toast('تم الاستيراد');
+      });
     } catch (_) {
-      showToast('ملف JSON غير صالح.');
-    } finally {
-      el.importJsonInput.value = '';
+      toast('ملف JSON غير صالح.');
     }
   });
 
-  el.clearAllBtn.addEventListener('click', () => {
-    openConfirm(
-      'حذف جميع الأيقونات',
-      'هل أنت متأكد من حذف جميع الأيقونات والملفات المرفوعة؟',
-      async () => {
-        state.items = [];
-        try { await Q.FileStore.clearAll(); } catch (_) {}
-        persistAll();
-        renderList();
-        showToast('تم مسح جميع الأيقونات');
-      }
-    );
-  });
-
-  /* ==================== SETTINGS UI ==================== */
-  function syncSettingsUI() {
-    const currentTheme = Q.getStoredTheme();
-    el.themeRadios.forEach((r) => { r.checked = r.value === currentTheme; });
-    el.openModeRadios.forEach((r) => { r.checked = r.value === state.settings.openMode; });
-  }
-
-  el.themeRadios.forEach((radio) => {
-    radio.addEventListener('change', () => {
-      if (radio.checked) Q.applyTheme(radio.value);
-    });
-  });
-
-  el.openModeRadios.forEach((radio) => {
-    radio.addEventListener('change', () => {
-      if (radio.checked) {
-        state.settings.openMode = radio.value;
-        persistAll();
-      }
-    });
-  });
-
-  /* ==================== ARIA VALIDATION SYNC ==================== */
-  function setupFormAriaValidation(form) {
-    const supportsUserInvalid = CSS.supports('selector(:user-invalid)');
-    const dirtyState = new WeakMap();
-
-    const linkError = (input, shown) => {
-      const errorId = input.dataset.error;
-      if (!errorId) return;
-      const ids = (input.getAttribute('aria-describedby') || '')
-        .split(/\s+/)
-        .filter((id) => id && id !== errorId);
-      if (shown) ids.push(errorId);
-      if (ids.length) input.setAttribute('aria-describedby', ids.join(' '));
-      else input.removeAttribute('aria-describedby');
-    };
-
-    const syncField = (input) => {
-      if (!input.matches?.('input[data-error]')) return;
-      const isInvalid = supportsUserInvalid
-        ? input.matches(':user-invalid')
-        : input.classList.contains('user-invalid-fallback');
-      input.setAttribute('aria-invalid', isInvalid ? 'true' : 'false');
-      linkError(input, isInvalid);
-    };
-
-    form.querySelectorAll('input[data-error]').forEach((input) => {
-      input.setAttribute('aria-invalid', 'false');
-    });
-
-    if (!supportsUserInvalid) {
-      const updateFallback = (input) => {
-        input.classList.toggle('user-invalid-fallback', !input.validity.valid);
-        syncField(input);
-      };
-      form.addEventListener('blur', (e) => {
-        const t = e.target;
-        if (!t.matches?.('input[data-error]')) return;
-        const st = dirtyState.get(t) || { interacted: false, blurred: false };
-        st.blurred = true;
-        dirtyState.set(t, st);
-        if (st.interacted) updateFallback(t);
-      }, true);
-      form.addEventListener('input', (e) => {
-        const t = e.target;
-        if (!t.matches?.('input[data-error]')) return;
-        const st = dirtyState.get(t) || { interacted: false, blurred: false };
-        st.interacted = true;
-        dirtyState.set(t, st);
-        if (st.blurred) updateFallback(t);
-      });
-      form.addEventListener('invalid', (e) => {
-        const t = e.target;
-        dirtyState.set(t, { interacted: true, blurred: true });
-        updateFallback(t);
-      }, true);
-      form.addEventListener('reset', () => {
-        form.querySelectorAll('input[data-error]').forEach((input) => {
-          dirtyState.delete(input);
-          input.classList.remove('user-invalid-fallback');
-          syncField(input);
-        });
-      });
-    } else {
-      form.addEventListener('blur', (e) => syncField(e.target), true);
-      form.addEventListener('input', (e) => syncField(e.target));
-      form.addEventListener('invalid', (e) => syncField(e.target), true);
-      form.addEventListener('reset', () => {
-        setTimeout(() => {
-          form.querySelectorAll('input[data-error]').forEach((input) => syncField(input));
-        });
-      });
-    }
-  }
-
-  /* ==================== EVENTS & INIT ==================== */
-  el.cancelEditBtn.addEventListener('click', resetForm);
-  el.fileNameInput.addEventListener('input', updateLivePreview);
-  el.fileUrlInput.addEventListener('input', () => {
-    el.driveDetectedNote.hidden = !Q.extractDriveId(el.fileUrlInput.value.trim());
-    updateLivePreview();
-  });
-  el.sourceRadios.forEach((r) => r.addEventListener('change', toggleSourceFields));
-
+  /* ==================== INIT ==================== */
   async function init() {
-    buildPickers();
-    Q.setupDialogLightDismissFallback();
-    Q.listenThemeStorage(syncSettingsUI);
-    setupFormAriaValidation(el.iconForm);
-
-    try {
-      const savedToken = localStorage.getItem(Q.STORAGE_GH_TOKEN_KEY);
-      if (savedToken) el.ghTokenInput.value = savedToken;
-    } catch (_) {}
-
-    const loaded = await Q.loadUnifiedData();
-    state.items = loaded.items;
-    state.settings = loaded.settings;
-
-    syncSettingsUI();
-    resetForm();
-    renderList();
+    renderIconGrid('file-text');
+    toggleSource();
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      el.confirm.addEventListener('click', (e) => { if (e.target === el.confirm) el.confirm.close(); });
+    }
+    let stored = '';
+    try { stored = sessionStorage.getItem(REMEMBER_KEY) || localStorage.getItem(REMEMBER_KEY) || ''; } catch (_) {}
+    if (stored) {
+      lastTypedCode = stored;
+      el.remember.checked = Boolean((() => { try { return localStorage.getItem(REMEMBER_KEY); } catch (_) { return ''; } })());
+      await unlock(stored, true);
+    }
   }
 
   init();
