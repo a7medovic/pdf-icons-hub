@@ -45,6 +45,7 @@
 
   <main class="wrap">
     <div id="notice" class="notice" hidden></div>
+    <div id="offlineStatus" class="offline-status" role="status" aria-live="polite" hidden></div>
     <div id="content" aria-live="polite"></div>
   </main>
 
@@ -53,14 +54,20 @@
     <header class="viewer-head">
       <h1 id="viewerTitle">عرض الملف</h1>
       <div class="viewer-actions">
-        <a id="viewerOpen" class="btn btn-sm" target="_blank" rel="noopener noreferrer">فتح في تبويب</a>
+        <div class="zoom" id="viewerZoom" hidden>
+          <button type="button" id="zoomOut" class="icon-btn" aria-label="تصغير" title="تصغير"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+          <button type="button" id="zoomFit" class="zoom-page" aria-label="ملء العرض" title="ملء العرض"><span id="viewerPage">—</span></button>
+          <button type="button" id="zoomIn" class="icon-btn" aria-label="تكبير" title="تكبير"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+        </div>
+        <a id="viewerOpen" class="btn btn-sm" target="_blank" rel="noopener noreferrer" hidden>فتح في تبويب</a>
         <a id="viewerDownload" class="btn btn-sm" target="_blank" rel="noopener noreferrer">تحميل</a>
         <button type="button" id="viewerClose" class="btn btn-sm btn-primary" autofocus>إغلاق</button>
       </div>
     </header>
     <div class="viewer-body">
+      <div id="viewerPages" class="viewer-pages" tabindex="0" aria-label="صفحات الملف"></div>
       <div id="viewerLoader" class="viewer-loader">جارٍ فتح الملف…</div>
-      <iframe id="viewerFrame" class="viewer-frame" title="عارض الملف"></iframe>
+      <iframe id="viewerFrame" class="viewer-frame" title="عارض الملف" hidden></iframe>
     </div>
   </dialog>
 
@@ -84,6 +91,8 @@
 
   <script src="./config.js"></script>
   <script src="./shared.js"></script>
+  <script src="./offline.js"></script>
+  <script src="./viewer.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

@@ -107,7 +107,7 @@
     try {
       const res = await H.adminCall(code, { do: 'save', items: state.items, openMode: state.openMode }, 60000);
       if (res && res.ok) {
-        setSave('تم الحفظ — التغييرات ظاهرة للجميع الآن ✓', 'ok');
+        setSave('تم الحفظ ✓ — القائمة ظاهرة للجميع الآن، والملفات الجديدة تُحفظ على أجهزتهم لتفتح بدون إنترنت خلال 10 دقائق تقريباً.', 'ok');
         return true;
       }
       if (res && res.auth) { authFailed(res); return false; }

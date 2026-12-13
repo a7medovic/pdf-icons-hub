@@ -2,14 +2,16 @@
   'use strict';
 
   const H = window.Hub;
-  const state = { items: [], openMode: 'modal', search: '', category: 'all', loaded: false };
+  const O = window.Offline;
+  const state = { items: [], openMode: 'modal', search: '', category: 'all', loaded: false, saved: new Set(), sync: null, lastSync: null };
 
   const $ = (id) => document.getElementById(id);
   const el = {
     counter: $('itemsCounter'), search: $('searchInput'), clear: $('clearSearchBtn'), tabsBar: $('tabsBar'), tabs: $('tabs'),
-    notice: $('notice'), content: $('content'), toast: $('toast'),
+    notice: $('notice'), content: $('content'), toast: $('toast'), offlineStatus: $('offlineStatus'),
     viewer: $('viewerDialog'), viewerTitle: $('viewerTitle'), viewerOpen: $('viewerOpen'), viewerDownload: $('viewerDownload'),
-    viewerClose: $('viewerClose'), viewerLoader: $('viewerLoader'), viewerFrame: $('viewerFrame'),
+    viewerClose: $('viewerClose'), viewerLoader: $('viewerLoader'), viewerFrame: $('viewerFrame'), viewerPages: $('viewerPages'),
+    viewerZoom: $('viewerZoom'), viewerPage: $('viewerPage'), zoomIn: $('zoomIn'), zoomOut: $('zoomOut'), zoomFit: $('zoomFit'),
     installBtn: $('installBtn'), installDialog: $('installDialog'), iosSteps: $('iosSteps'), otherSteps: $('otherSteps'), installDone: $('installDone')
   };
 
@@ -95,6 +97,13 @@
     const meta = document.createElement('span');
     meta.className = 'file-meta';
     meta.textContent = ['PDF', H.formatBytes(item.size)].filter(Boolean).join(' · ');
+    if (O.supported) {
+      const saved = state.saved.has(O.cacheUrl(item));
+      const mark = document.createElement('span');
+      mark.className = saved ? 'saved-mark is-saved' : 'saved-mark';
+      mark.textContent = saved ? ' · محفوظ على جهازك' : ' · غير محفوظ بعد';
+      meta.appendChild(mark);
+    }
     text.append(name, meta);
 
     btn.append(icon, text);
@@ -175,28 +184,113 @@
     renderList();
   }
 
-  /* ==================== VIEWER ==================== */
-  function openItem(item) {
-    if (!H.isSafeUrl(item.url)) { toast('رابط الملف غير صالح.'); return; }
+  /* ==================== VIEWER (from the device first) ==================== */
+  let viewerHandle = null;
+  let viewerBlobUrl = '';
+  let openToken = 0;
+
+  function resetViewer() {
+    viewerHandle?.destroy();
+    viewerHandle = null;
+    if (viewerBlobUrl) URL.revokeObjectURL(viewerBlobUrl);
+    viewerBlobUrl = '';
+    el.viewerFrame.src = 'about:blank';
+    el.viewerFrame.hidden = true;
+    el.viewerOpen.hidden = true;
+    el.viewerZoom.hidden = true;
+    el.viewerPage.textContent = '—';
+    el.viewerPages.textContent = '';
+    el.viewerDownload.removeAttribute('download');
+    el.viewerDownload.removeAttribute('href');
+  }
+
+  function loaderText(text) {
+    el.viewerLoader.textContent = text;
+    el.viewerLoader.hidden = !text;
+  }
+
+  /** Not on the device and cannot be saved (a link that Drive or the site does not allow): Drive's own viewer, online only */
+  function showOnline(item) {
     const links = H.resolveLinks(item.url);
     if (state.openMode === 'newtab') {
+      el.viewer.close();
       window.open(links.openUrl, '_blank', 'noopener,noreferrer');
       return;
     }
-    el.viewerTitle.textContent = item.name;
     el.viewerOpen.href = links.openUrl;
+    el.viewerOpen.hidden = false;
     el.viewerDownload.href = links.downloadUrl;
-    el.viewerLoader.hidden = false;
-    el.viewerFrame.src = 'about:blank';
+    el.viewerFrame.hidden = false;
+    el.viewerFrame.src = links.previewUrl;
+  }
+
+  async function openItem(item) {
+    if (!H.isSafeUrl(item.url)) { toast('رابط الملف غير صالح.'); return; }
+    const token = ++openToken;
+    resetViewer();
+    el.viewerTitle.textContent = item.name;
+    loaderText('جارٍ فتح الملف…');
     el.viewer.showModal();
-    requestAnimationFrame(() => { el.viewerFrame.src = links.previewUrl; });
+    const stale = () => token !== openToken || !el.viewer.open;
+
+    let blob = await O.getBlob(item);
+    if (!blob && navigator.onLine !== false) {
+      loaderText('جارٍ تنزيل الملف وحفظه على جهازك…');
+      try {
+        blob = await O.download(item);
+        state.saved.add(O.cacheUrl(item));
+        renderList();
+        showSyncState();
+      } catch (err) {
+        console.warn('Could not save the file:', err);
+        blob = null;
+      }
+    }
+    if (stale()) return;
+
+    if (!blob) {
+      if (navigator.onLine === false) {
+        loaderText('هذا الملف لم يُحفظ على جهازك بعد. اتصل بالإنترنت مرة واحدة وسيُحفظ تلقائياً.');
+        return;
+      }
+      showOnline(item);
+      return;
+    }
+
+    viewerBlobUrl = URL.createObjectURL(blob);
+    el.viewerDownload.href = viewerBlobUrl;
+    el.viewerDownload.setAttribute('download', `${item.name}.pdf`);
+    try {
+      const handle = await window.PdfViewer.show(el.viewerPages, blob, {
+        onPage: (n, total) => { el.viewerPage.textContent = `${n} / ${total}`; }
+      });
+      if (stale()) { handle.destroy(); return; }
+      viewerHandle = handle;
+      el.viewerZoom.hidden = false;
+      loaderText('');
+      el.viewerPages.focus({ preventScroll: true });
+    } catch (err) {
+      // An old browser that cannot run the viewer: its own PDF display, from the saved copy
+      console.warn('Viewer failed, using the browser instead:', err);
+      if (stale()) return;
+      el.viewerOpen.href = viewerBlobUrl;
+      el.viewerOpen.hidden = false;
+      el.viewerFrame.hidden = false;
+      el.viewerFrame.src = viewerBlobUrl;
+    }
   }
 
   el.viewerFrame.addEventListener('load', () => {
-    if (el.viewerFrame.src && el.viewerFrame.src !== 'about:blank') el.viewerLoader.hidden = true;
+    if (el.viewerFrame.src && el.viewerFrame.src !== 'about:blank') loaderText('');
   });
+  el.zoomIn.addEventListener('click', () => viewerHandle?.zoomBy(0.25));
+  el.zoomOut.addEventListener('click', () => viewerHandle?.zoomBy(-0.25));
+  el.zoomFit.addEventListener('click', () => viewerHandle?.fit());
   el.viewerClose.addEventListener('click', () => el.viewer.close());
-  el.viewer.addEventListener('close', () => { el.viewerFrame.src = 'about:blank'; });
+  el.viewer.addEventListener('close', () => {
+    openToken += 1;
+    resetViewer();
+  });
 
   // Older browsers without the closedby attribute: close when clicking the backdrop.
   if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -239,14 +333,95 @@
     renderAll();
   }
 
+  /* ==================== SAVED ON THE DEVICE ==================== */
+  function countText(n) {
+    return n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' : `${n} ملفات`;
+  }
+
+  function showSyncState() {
+    const total = state.items.length;
+    const box = el.offlineStatus;
+    if (!O.supported || !state.loaded || total === 0) { box.hidden = true; return; }
+    const saved = state.items.filter((item) => state.saved.has(O.cacheUrl(item))).length;
+    const sync = state.sync;
+    box.textContent = '';
+    box.className = 'offline-status';
+    const text = document.createElement('span');
+    if ((sync && sync.busy) || (!state.lastSync && saved < total && navigator.onLine !== false)) {
+      text.textContent = `جارٍ حفظ الملفات على جهازك لتفتح بدون إنترنت… ${saved} من ${total}`;
+      box.classList.add('is-busy');
+    } else if (saved === total) {
+      text.textContent = total === 1 ? '✓ الملف محفوظ على جهازك ويفتح بدون إنترنت' : `✓ كل الملفات (${total}) محفوظة على جهازك وتفتح بدون إنترنت`;
+      box.classList.add('is-ok');
+    } else if (navigator.onLine === false) {
+      text.textContent = `${saved} من ${total} محفوظة على جهازك — سيُحفظ الباقي عند الاتصال بالإنترنت`;
+    } else if (state.lastSync && !state.lastSync.failed && state.lastSync.pending > 0) {
+      const n = total - saved;
+      text.textContent = `${saved} من ${total} محفوظة على جهازك — ${n === 1 ? 'ملف جديد يُجهَّز وسيُحفظ' : `${countText(n)} جديدة تُجهَّز وستُحفظ`} تلقائياً خلال دقائق`;
+    } else {
+      text.textContent = `${saved} من ${total} محفوظة على جهازك — تعذّر حفظ ${countText(total - saved)}`;
+      box.classList.add('is-error');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn-sm';
+      b.textContent = 'إعادة المحاولة';
+      b.addEventListener('click', () => { void saveAll(false); });
+      box.append(text, b);
+      box.hidden = false;
+      return;
+    }
+    box.appendChild(text);
+    box.hidden = false;
+  }
+
+  async function refreshSaved() {
+    state.saved = await O.savedUrls();
+    renderList();
+    showSyncState();
+  }
+
+  /** Saves what is missing (one file at a time). prune: a fresh list from the server — files that left are removed */
+  let running = null;
+  function saveAll(prune) {
+    if (!O.supported || !state.items.length) return Promise.resolve(null);
+    if (running) return running;
+    const items = state.items.slice();
+    running = O.sync(items, {
+      prune,
+      onProgress: (progress) => {
+        state.sync = progress;
+        showSyncState();
+      }
+    }).then(async (result) => {
+      state.lastSync = result;
+      await refreshSaved();
+      return result;
+    }).catch((err) => {
+      console.warn('Saving files failed:', err);
+      state.lastSync = { total: items.length, saved: 0, pending: 0, failed: items.length, busy: false };
+      return null;
+    }).finally(() => {
+      state.sync = null;
+      running = null;
+      showSyncState();
+    });
+    return running;
+  }
+
   async function load() {
     const cached = H.readCache();
-    if (cached) apply(cached.items, cached.openMode);
-    else renderAll();
+    if (cached) {
+      apply(cached.items, cached.openMode);
+      await refreshSaved();
+    } else {
+      renderAll();
+    }
 
     if (!H.hasEndpoint()) {
       const fb = await H.fetchStaticFallback();
       apply(fb ? fb.items : [], fb ? fb.openMode : 'modal');
+      await refreshSaved();
+      void saveAll(true);
       return;
     }
 
@@ -257,13 +432,21 @@
         H.writeCache(items, res.openMode);
         apply(items, res.openMode);
         setNotice('');
+        await refreshSaved();
+        void saveAll(true);
+        window.PdfViewer?.preload();
         return;
       }
       if (H.isOldScript(res)) throw new Error('old-script');
       throw new Error('bad-answer');
     } catch (err) {
       if (cached) {
-        setNotice('تعذّر التحديث الآن، وهذه آخر نسخة محفوظة على جهازك.', '', load);
+        await refreshSaved();
+        if (navigator.onLine === false) setNotice('أنت غير متصل بالإنترنت الآن — الملفات المحفوظة على جهازك تفتح بشكل طبيعي.');
+        else {
+          setNotice('تعذّر تحديث القائمة الآن، وهذه آخر نسخة محفوظة على جهازك.', '', load);
+          void saveAll(false);
+        }
         return;
       }
       const fb = await H.fetchStaticFallback();
@@ -304,6 +487,10 @@
     el.installDone.addEventListener('click', () => el.installDialog.close());
     refresh();
   }
+
+  // The internet came back: refresh the list and save what is missing
+  window.addEventListener('online', () => { void load(); });
+  window.addEventListener('offline', showSyncState);
 
   setupPWA();
   load();

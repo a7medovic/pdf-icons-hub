@@ -140,7 +140,30 @@ dialog::backdrop { background: rgb(20 22 25 / .55); }
 .viewer-actions { display: flex; gap: .4rem; }
 .viewer-body { position: relative; flex: 1; background: var(--surface-2); }
 .viewer-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
-.viewer-loader { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+.viewer-frame[hidden] { display: none; }
+.viewer-loader { position: absolute; inset: 0; display: grid; place-items: center; padding: 1.5rem; text-align: center; line-height: 1.7; color: var(--muted); background: var(--surface-2); }
+.viewer-loader[hidden] { display: none; }
+
+/* Pages drawn by the viewer (viewer.js) */
+.viewer-pages { position: absolute; inset: 0; overflow: auto; direction: ltr; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 8px; }
+.viewer-pages:focus-visible { outline-offset: -3px; }
+.pdf-pages { display: grid; justify-items: center; gap: 8px; width: max-content; min-width: 100%; direction: ltr; }
+.pdf-page { background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .18); }
+.pdf-page canvas { display: block; width: 100%; height: 100%; }
+.zoom { display: flex; align-items: center; gap: 2px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); }
+.zoom[hidden] { display: none; }
+.zoom .icon-btn { width: 34px; height: 34px; }
+.zoom-page { min-width: 4.2rem; height: 34px; padding: 0 .4rem; border: 0; background: transparent; color: var(--text); font: inherit; font-size: .88rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; direction: ltr; }
+.zoom-page:hover { background: var(--surface-2); }
+
+/* Saved on the device */
+.offline-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .55rem .9rem; margin-bottom: 1rem; border: 1px solid var(--border); border-inline-start: 4px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--muted); font-size: .92rem; }
+.offline-status[hidden] { display: none; }
+.offline-status.is-ok { border-inline-start-color: var(--ok); color: var(--ok); font-weight: 600; }
+.offline-status.is-busy { border-inline-start-color: var(--accent); color: var(--text); }
+.offline-status.is-error { border-inline-start-color: var(--danger); color: var(--text); }
+.saved-mark { color: var(--muted); }
+.saved-mark.is-saved { color: var(--ok); }
 
 .small-dialog { width: min(440px, 92vw); padding: 1.25rem; }
 .small-dialog h1 { font-size: 1.1rem; margin-bottom: .5rem; }
@@ -245,6 +268,8 @@ details.more[open] summary { border-bottom: 1px solid var(--border); }
   .header-tools { flex-basis: 100%; }
   .file-grid { grid-template-columns: 1fr; }
   .viewer { width: 100vw; height: 100dvh; border-radius: 0; border: 0; }
+  .viewer-head h1 { flex-basis: 100%; }
+  .viewer-actions { width: 100%; justify-content: space-between; }
 }
 
 /* ---------- Small extras ---------- */
