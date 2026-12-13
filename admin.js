@@ -23,6 +23,7 @@
     rows: $('rows'), rowsEmpty: $('rowsEmpty'), listCount: $('listCount'),
     exportBtn: $('exportBtn'), importInput: $('importInput'),
     confirm: $('confirmDialog'), confirmTitle: $('confirmTitle'), confirmDesc: $('confirmDesc'), confirmYes: $('confirmYes'), confirmNo: $('confirmNo'),
+    migrateCard: $('migrateCard'), migrateText: $('migrateText'), migrateBtn: $('migrateBtn'), migrateSkip: $('migrateSkip'),
     toast: $('toast')
   };
 
@@ -61,6 +62,7 @@
     el.lockBtn.hidden = false;
     setSave('', '');
     renderAll();
+    checkOldFiles();
   }
 
   /* ==================== SAVE STATE ==================== */
@@ -511,6 +513,86 @@
       });
     } catch (_) {
       toast('ملف JSON غير صالح.');
+    }
+  });
+
+
+  /* ==================== OLD FILES FROM THIS BROWSER (before the shared library existed) ==================== */
+  const OLD_ITEMS_KEY = 'qualityPdfItems_v1';
+  const MIGRATED_KEY = 'hubMigrated_v1';
+
+  function oldLocalItems() {
+    try {
+      if (localStorage.getItem(MIGRATED_KEY)) return [];
+      const list = JSON.parse(localStorage.getItem(OLD_ITEMS_KEY) || '[]');
+      return Array.isArray(list) ? list.filter((i) => i && i.name && (i.sourceType === 'upload' || H.isSafeUrl(i.url))) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function readOldBlob(id) {
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open('pdfHubFilesDB', 1);
+        req.onerror = () => resolve(null);
+        req.onupgradeneeded = () => { req.transaction.abort(); resolve(null); };
+        req.onsuccess = () => {
+          try {
+            const get = req.result.transaction('files', 'readonly').objectStore('files').get(id);
+            get.onsuccess = () => resolve(get.result || null);
+            get.onerror = () => resolve(null);
+          } catch (_) { resolve(null); }
+        };
+      } catch (_) { resolve(null); }
+    });
+  }
+
+  function checkOldFiles() {
+    const old = oldLocalItems();
+    el.migrateCard.hidden = old.length === 0;
+    if (old.length) el.migrateText.textContent = `وُجد ${old.length} ملف أضفته سابقاً من هذا المتصفح ولم يظهر لباقي الأجهزة. يمكنك نقلها الآن لتظهر للجميع.`;
+  }
+
+  el.migrateSkip.addEventListener('click', () => {
+    try { localStorage.setItem(MIGRATED_KEY, '1'); } catch (_) {}
+    el.migrateCard.hidden = true;
+  });
+
+  el.migrateBtn.addEventListener('click', async () => {
+    const old = oldLocalItems();
+    el.migrateBtn.disabled = true;
+    let moved = 0;
+    const missing = [];
+    for (let n = 0; n < old.length; n++) {
+      const o = old[n];
+      el.migrateBtn.textContent = `جارٍ النقل… (${n + 1}/${old.length})`;
+      try {
+        let item = null;
+        if (o.sourceType === 'upload') {
+          const blob = await readOldBlob(o.id);
+          if (!blob) { missing.push(o.name); continue; }
+          const up = await H.adminCall(code, { do: 'upload', name: o.fileName || `${o.name}.pdf`, data: await readBase64(blob) }, 180000);
+          if (up && up.auth) { authFailed(up); return; }
+          if (!up || !up.ok) { missing.push(o.name); continue; }
+          item = { id: H.uid(), name: o.name, category: o.category || '', url: up.url, icon: o.icon, fileId: up.fileId, fileName: up.fileName, size: up.size };
+        } else {
+          item = { id: H.uid(), name: o.name, category: o.category || '', url: o.url, icon: o.icon, fileId: '', fileName: '', size: 0 };
+        }
+        const clean = H.sanitizeItems([item])[0];
+        if (clean) { state.items.push(clean); moved++; }
+      } catch (_) { missing.push(o.name); }
+    }
+    renderAll();
+    const saved = moved ? await persist(true) : true;
+    el.migrateBtn.disabled = false;
+    el.migrateBtn.textContent = 'نقلها إلى المكتبة الآن';
+    if (saved && !missing.length) {
+      try { localStorage.setItem(MIGRATED_KEY, '1'); } catch (_) {}
+      el.migrateCard.hidden = true;
+      toast(`تم نقل ${moved} ملف`);
+    } else if (missing.length) {
+      el.migrateText.textContent = `تم نقل ${moved} ملف. لم يمكن نقل: ${missing.join('، ')} — أعد رفعها يدوياً.`;
     }
   });
 
