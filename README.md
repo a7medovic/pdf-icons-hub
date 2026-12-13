@@ -14,4 +14,3 @@ d.action === "lib" ? lib_(d) :
 
 ثم Deploy ← Manage deployments ← New version، والموافقة على صلاحية Google Drive.
 
-كل صفحة تحمل الفوتر: «Made with love by A7medovic» (رابطه `https://eyadaty-app.web.app/`).
