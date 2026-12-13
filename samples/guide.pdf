@@ -1,0 +1,50 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 453 >>
+stream
+BT
+/F1 20 Tf
+72 740 Td
+(PDF Hub - Quick Guide) Tj
+/F1 12 Tf
+0 -32 Td
+(This is a sample PDF document inside PDF Hub.) Tj
+0 -20 Td
+(Open the Management Panel (top button) to add your own PDFs:) Tj
+0 -20 Td
+(- Paste any Google Drive share link (auto-preview supported)) Tj
+0 -20 Td
+(- Paste any direct PDF URL) Tj
+0 -20 Td
+(- Upload a local PDF file directly from your device) Tj
+0 -20 Td
+(You can delete or edit these sample icons anytime.) Tj
+0 -20 Td
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000745 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+815
+%%EOF
