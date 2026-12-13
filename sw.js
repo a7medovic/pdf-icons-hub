@@ -1,9 +1,11 @@
-const CACHE_NAME = 'pdf-hub-pwa-v1';
+const CACHE_NAME = 'aljawda-pwa-v2';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
+  './shared.js',
   './app.js',
+  './data.json',
   './favicon.svg',
   './manifest.webmanifest',
   './icons/icon-192.png',
@@ -42,21 +44,39 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation requests: network first with cached fallback to index.html
-  if (request.mode === 'navigate') {
+  // Always network-first for data.json so published updates show up right away
+  if (url.pathname.endsWith('/data.json')) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', clone));
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
           return res;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() => caches.match(request))
     );
     return;
   }
 
-  // Static assets: cache first, update in background
+  // Navigation requests: network first with cached fallback
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request).then((m) => m || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Static assets: stale-while-revalidate
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

@@ -1,0 +1,34 @@
+{
+  "title": "الجودة",
+  "updatedAt": "2026-12-13T08:30:00.000Z",
+  "openMode": "modal",
+  "items": [
+    {
+      "id": "sample-guide",
+      "name": "دليل الجودة السريع",
+      "category": "دليل",
+      "sourceType": "link",
+      "url": "./samples/guide.pdf",
+      "icon": "compass",
+      "color": "blue"
+    },
+    {
+      "id": "sample-schedule",
+      "name": "جدول المراجعة الأسبوعي",
+      "category": "جداول",
+      "sourceType": "link",
+      "url": "./samples/schedule.pdf",
+      "icon": "calendar",
+      "color": "purple"
+    },
+    {
+      "id": "sample-finance",
+      "name": "تقرير الأداء الشهري",
+      "category": "تقارير",
+      "sourceType": "link",
+      "url": "./samples/finance.pdf",
+      "icon": "chart",
+      "color": "green"
+    }
+  ]
+}

@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>مكتبة الملفات — PDF Hub</title>
-  <meta name="description" content="تطبيق سريع وبسيط لفتح ملفات PDF عبر أيقونات منظمة مع بحث فوري ولوحة إدارة فرعية">
+  <title>الجودة</title>
+  <meta name="description" content="تطبيق الجودة — وصول سريع وبسيط لملفات PDF عبر أيقونات منظمة وبحث فوري">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#2563eb">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="مكتبة PDF">
+  <meta name="apple-mobile-web-app-title" content="الجودة">
   <script>
     try {
       const savedScheme = localStorage.getItem('color-scheme');
@@ -40,7 +40,7 @@
           </svg>
         </div>
         <div class="brand-text">
-          <h1 id="appTitle">مكتبة الملفات</h1>
+          <h1>الجودة</h1>
           <span class="brand-count" id="itemsCounter">0 ملفات</span>
         </div>
       </div>
@@ -55,7 +55,7 @@
           id="searchInput"
           class="search-input"
           placeholder="ابحث باسم الملف أو التصنيف..."
-          aria-label="ابحث في ملفات PDF"
+          aria-label="ابحث في ملفات الجودة"
           autocomplete="off"
         >
         <button type="button" id="clearSearchBtn" class="search-clear" aria-label="مسح البحث" hidden>
@@ -75,14 +75,6 @@
           </svg>
           <span>تثبيت التطبيق</span>
         </button>
-
-        <button type="button" id="openAdminBtn" class="btn btn-primary topbar-admin-btn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="12" y1="5" x2="12" y2="19"/>
-            <line x1="5" y1="12" x2="19" y2="12"/>
-          </svg>
-          <span>لوحة الأيقونات</span>
-        </button>
       </div>
     </div>
 
@@ -91,11 +83,11 @@
 
   <main class="main-container">
     <!-- PWA Install Banner -->
-    <aside id="installBanner" class="install-banner" aria-label="تثبيت التطبيق" hidden>
+    <aside id="installBanner" class="install-banner" aria-label="تثبيت تطبيق الجودة" hidden>
       <div class="install-banner-main">
         <img src="./icons/icon-192.png" alt="" class="install-banner-icon" width="48" height="48">
         <div class="install-banner-copy">
-          <strong id="installBannerTitle">ثبّت التطبيق على جهازك</strong>
+          <strong id="installBannerTitle">ثبّت تطبيق الجودة على جهازك</strong>
           <span id="installBannerDesc">افتح ملفاتك بضغطة واحدة من الشاشة الرئيسية وبسرعة فائقة حتى بدون إنترنت.</span>
         </div>
       </div>
@@ -117,18 +109,7 @@
       </div>
     </aside>
 
-    <div id="sharedBanner" class="shared-banner" hidden>
-      <div class="shared-banner-text">
-        <strong>أنت تعرض مكتبة مشاركة عبر الرابط.</strong>
-        <span>يمكنك حفظها على جهازك للتعديل عليها لاحقاً.</span>
-      </div>
-      <div class="shared-banner-actions">
-        <button type="button" id="saveSharedBtn" class="btn btn-primary btn-sm">حفظ على جهازي</button>
-        <button type="button" id="dismissSharedBtn" class="btn btn-ghost btn-sm">العودة لمكتبتي</button>
-      </div>
-    </div>
-
-    <section aria-label="أيقونات ملفات PDF">
+    <section aria-label="أيقونات ملفات الجودة">
       <div id="iconsGrid" class="icons-grid"></div>
 
       <div id="emptyState" class="empty-state" hidden>
@@ -140,9 +121,9 @@
             <line x1="13.5" y1="16.5" x2="15.5" y2="18.5"/>
           </svg>
         </div>
-        <h2 id="emptyTitle">لا توجد ملفات مطابقة</h2>
-        <p id="emptyDesc">جرّب كلمة بحث أخرى أو أضف ملفات جديدة من لوحة الأيقونات.</p>
-        <button type="button" id="emptyActionBtn" class="btn btn-primary">إضافة أيقونة ملف PDF</button>
+        <h2 id="emptyTitle">لا توجد نتائج مطابقة</h2>
+        <p id="emptyDesc">جرّب البحث بكلمة أخرى أو امسح نص البحث.</p>
+        <button type="button" id="emptyResetBtn" class="btn btn-primary" hidden>مسح البحث</button>
       </div>
     </section>
   </main>
@@ -190,242 +171,6 @@
     </div>
   </dialog>
 
-  <!-- Sub-Panel (Admin / Management Drawer Dialog) -->
-  <dialog id="adminDialog" class="admin-dialog" closedby="any" aria-labelledby="adminTitle">
-    <div class="admin-shell">
-      <header class="admin-header">
-        <div>
-          <h1 id="adminTitle" class="admin-title">لوحة إدارة الأيقونات</h1>
-          <p class="admin-subtitle">أضف روابط Drive أو ارفع ملفات PDF واختر شكل الأيقونة</p>
-        </div>
-        <button type="button" id="closeAdminBtn" class="icon-btn" aria-label="إغلاق لوحة الإدارة">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18"/>
-            <line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
-        </button>
-      </header>
-
-      <nav class="admin-tabs" role="tablist" aria-label="أقسام لوحة الإدارة">
-        <button type="button" class="admin-tab active" role="tab" aria-selected="true" data-tab="form" id="tabBtnForm">إضافة / تعديل</button>
-        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="list" id="tabBtnList">الأيقونات (<span id="adminListCount">0</span>)</button>
-        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="settings" id="tabBtnSettings">مشاركة وإعدادات</button>
-      </nav>
-
-      <div class="admin-body">
-        <!-- TAB 1: ADD / EDIT FORM -->
-        <section class="tab-panel active" id="panel-form" role="tabpanel" aria-labelledby="tabBtnForm">
-          <form id="iconForm" class="icon-form" novalidate>
-            <input type="hidden" id="editingId" value="">
-
-            <div class="live-preview-row">
-              <div class="live-preview-card">
-                <div id="previewTileIcon" class="tile-icon-box" data-color="blue"></div>
-                <span id="previewTileName" class="live-preview-name">اسم الملف</span>
-                <span id="previewTileBadge" class="live-preview-badge">Google Drive</span>
-              </div>
-              <div class="live-preview-meta">
-                <strong id="formModeHeading">أيقونة جديدة</strong>
-                <p>معاينة مباشرة لشكل الأيقونة كما ستظهر في الصفحة الرئيسية.</p>
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="fileNameInput">اسم الملف <span class="req">*</span></label>
-              <span id="fileNameHint" class="field-hint">مثال: جدول المواعيد، دليل الاستخدام، التقرير الشهري</span>
-              <input
-                type="text"
-                id="fileNameInput"
-                name="name"
-                required
-                minlength="1"
-                maxlength="70"
-                placeholder="اكتب اسم الملف..."
-                aria-describedby="fileNameHint"
-                data-error="fileNameError"
-                autofocus
-              >
-              <div id="fileNameError" class="error-msg">
-                <span role="img" aria-label="خطأ">⚠️</span> يرجى كتابة اسم واضح للملف.
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="fileCategoryInput">التصنيف (اختياري)</label>
-              <span id="fileCategoryHint" class="field-hint">يساعدك في التصفية والبحث السريع (مثال: عمل، دراسة، فواتير)</span>
-              <input
-                type="text"
-                id="fileCategoryInput"
-                name="category"
-                maxlength="30"
-                placeholder="مثال: عام"
-                aria-describedby="fileCategoryHint"
-              >
-            </div>
-
-            <div class="field">
-              <span class="field-label">مصدر ملف PDF <span class="req">*</span></span>
-              <div class="source-switch" role="radiogroup" aria-label="مصدر الملف">
-                <label class="source-option">
-                  <input type="radio" name="sourceType" value="link" checked>
-                  <span>رابط Drive أو رابط مباشر</span>
-                </label>
-                <label class="source-option">
-                  <input type="radio" name="sourceType" value="upload">
-                  <span>رفع ملف PDF من الجهاز</span>
-                </label>
-              </div>
-            </div>
-
-            <div id="linkSourceField" class="field">
-              <label for="fileUrlInput">رابط الملف (Google Drive أو رابط PDF)</label>
-              <span id="fileUrlHint" class="field-hint">الصق رابط المشاركة من Google Drive وسيتم تحويله للمعاينة تلقائياً</span>
-              <input
-                type="url"
-                id="fileUrlInput"
-                name="url"
-                dir="ltr"
-                required
-                placeholder="https://drive.google.com/file/d/.../view"
-                aria-describedby="fileUrlHint"
-                data-error="fileUrlError"
-              >
-              <div id="fileUrlError" class="error-msg">
-                <span role="img" aria-label="خطأ">⚠️</span> يرجى إدخال رابط صحيح يبدأ بـ https:// أو رابط Drive.
-              </div>
-              <div id="driveDetectedNote" class="detected-note" hidden>
-                ✓ تم التعرف على رابط Google Drive — جاهز للمعاينة الفورية
-              </div>
-            </div>
-
-            <div id="uploadSourceField" class="field" hidden>
-              <label for="fileUploadInput">اختر ملف PDF من جهازك</label>
-              <span id="fileUploadHint" class="field-hint">يُحفظ الملف محلياً في المتصفح (IndexedDB) ويعمل فوراً بدون إنترنت</span>
-              <label class="upload-dropzone" id="uploadDropzone" for="fileUploadInput">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                  <polyline points="17 8 12 3 7 8"/>
-                  <line x1="12" y1="3" x2="12" y2="15"/>
-                </svg>
-                <span id="uploadLabelText">اضغط لاختيار ملف PDF أو اسحبه هنا</span>
-                <small id="uploadFileInfo">PDF فقط</small>
-                <input type="file" id="fileUploadInput" accept="application/pdf,.pdf" class="visually-hidden">
-              </label>
-              <div id="uploadError" class="error-msg">
-                <span role="img" aria-label="خطأ">⚠️</span> يرجى اختيار ملف PDF قبل الحفظ.
-              </div>
-            </div>
-
-            <div class="field">
-              <span class="field-label">شكل الأيقونة (يوضح نوع الملف)</span>
-              <div id="iconPickerGrid" class="icon-picker-grid" role="radiogroup" aria-label="اختر شكل الأيقونة"></div>
-            </div>
-
-            <div class="field">
-              <span class="field-label">لون الأيقونة</span>
-              <div id="colorPickerRow" class="color-picker-row" role="radiogroup" aria-label="اختر لون الأيقونة"></div>
-            </div>
-
-            <div class="form-actions">
-              <button type="submit" id="saveIconBtn" class="btn btn-primary btn-full">حفظ وإضافة الأيقونة</button>
-              <button type="button" id="cancelEditBtn" class="btn btn-secondary" hidden>إلغاء التعديل</button>
-            </div>
-          </form>
-        </section>
-
-        <!-- TAB 2: MANAGE LIST -->
-        <section class="tab-panel" id="panel-list" role="tabpanel" aria-labelledby="tabBtnList" hidden>
-          <div id="adminItemsList" class="admin-items-list"></div>
-          <div id="adminListEmpty" class="admin-list-empty" hidden>
-            <p>لا توجد أيقونات مضافة بعد.</p>
-            <button type="button" id="goToAddBtn" class="btn btn-primary btn-sm">أضف أول أيقونة</button>
-          </div>
-        </section>
-
-        <!-- TAB 3: SHARE & SETTINGS -->
-        <section class="tab-panel" id="panel-settings" role="tabpanel" aria-labelledby="tabBtnSettings" hidden>
-          <div class="settings-stack">
-            <div class="settings-card">
-              <h2>إعدادات الواجهة</h2>
-              <div class="field">
-                <label for="appTitleInput">عنوان التطبيق</label>
-                <input type="text" id="appTitleInput" maxlength="40" placeholder="مكتبة الملفات">
-              </div>
-
-              <div class="field">
-                <span class="field-label">المظهر</span>
-                <div class="segmented" role="radiogroup" aria-label="اختيار المظهر">
-                  <label class="segmented-opt">
-                    <input type="radio" name="themeMode" value="system">
-                    <span>تلقائي</span>
-                  </label>
-                  <label class="segmented-opt">
-                    <input type="radio" name="themeMode" value="light">
-                    <span>فاتح</span>
-                  </label>
-                  <label class="segmented-opt">
-                    <input type="radio" name="themeMode" value="dark">
-                    <span>داكن</span>
-                  </label>
-                </div>
-              </div>
-
-              <div class="field">
-                <span class="field-label">طريقة فتح الملف عند الضغط على الأيقونة</span>
-                <div class="segmented" role="radiogroup" aria-label="طريقة فتح الملف">
-                  <label class="segmented-opt">
-                    <input type="radio" name="openMode" value="modal">
-                    <span>معاينة داخل التطبيق</span>
-                  </label>
-                  <label class="segmented-opt">
-                    <input type="radio" name="openMode" value="newtab">
-                    <span>تبويب جديد مباشرة</span>
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <div class="settings-card">
-              <h2>مشاركة المكتبة عبر رابط</h2>
-              <p class="settings-desc">
-                يمكنك توليد رابط مباشر يحتوي على جميع أيقوناتك المرتبطة بـ Google Drive أو الروابط الخارجية ومشاركته مع أي شخص ليرى نفس الأيقونات فوراً.
-              </p>
-              <button type="button" id="copyShareLinkBtn" class="btn btn-primary btn-full">
-                نسخ رابط مشاركة المكتبة
-              </button>
-              <small class="settings-note">ملاحظة: الملفات المرفوعة محلياً من الجهاز تبقى محفوظة على جهازك فقط ولا تدخل ضمن رابط المشاركة.</small>
-            </div>
-
-            <div class="settings-card">
-              <h2>النسخ الاحتياطي وإدارة البيانات</h2>
-              <div class="backup-actions">
-                <button type="button" id="exportJsonBtn" class="btn btn-secondary btn-sm">تصدير JSON</button>
-                <label class="btn btn-secondary btn-sm" for="importJsonInput">
-                  استيراد JSON
-                  <input type="file" id="importJsonInput" accept="application/json,.json" class="visually-hidden">
-                </label>
-                <button type="button" id="resetSamplesBtn" class="btn btn-secondary btn-sm">استعادة الأمثلة</button>
-                <button type="button" id="clearAllBtn" class="btn btn-danger btn-sm">حذف الكل</button>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Native Confirmation Dialog -->
-  <dialog id="confirmDialog" class="confirm-dialog" closedby="closerequest" aria-labelledby="confirmTitle">
-    <form method="dialog" class="confirm-shell">
-      <h1 id="confirmTitle" class="confirm-title">تأكيد الحذف</h1>
-      <p id="confirmDesc" class="confirm-desc">هل أنت متأكد من تنفيذ هذا الإجراء؟</p>
-      <div class="confirm-actions">
-        <button type="submit" value="cancel" class="btn btn-secondary" autofocus>إلغاء</button>
-        <button type="submit" value="confirm" class="btn btn-danger">نعم، حذف</button>
-      </div>
-    </form>
-  </dialog>
-
   <!-- PWA / iPhone Install Guide Dialog -->
   <dialog id="installGuideDialog" class="install-guide-dialog" closedby="any" aria-labelledby="installGuideTitle">
     <div class="install-guide-shell">
@@ -433,7 +178,7 @@
         <div class="install-guide-brand">
           <img src="./icons/icon-192.png" alt="" width="44" height="44" class="install-guide-logo">
           <div>
-            <h1 id="installGuideTitle" class="install-guide-title">تثبيت التطبيق على الآيفون</h1>
+            <h1 id="installGuideTitle" class="install-guide-title">تثبيت تطبيق الجودة على الآيفون</h1>
             <p id="installGuideSub" class="install-guide-sub">3 خطوات بسيطة ويظهر كأيقونة على شاشتك الرئيسية</p>
           </div>
         </div>
@@ -480,7 +225,7 @@
             <span class="step-num">3</span>
             <div class="step-content">
               <strong>اضغط «إضافة» (Add) بالأعلى</strong>
-              <p>سيظهر تطبيق «مكتبة PDF» مباشرة على شاشتك مثل أي تطبيق عادي!</p>
+              <p>سيظهر تطبيق «الجودة» مباشرة على شاشتك مثل أي تطبيق عادي!</p>
             </div>
             <span class="step-badge ios-done-badge" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -517,7 +262,7 @@
             <span class="step-num">2</span>
             <div class="step-content">
               <strong>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»</strong>
-              <p>وسيتم تثبيت «مكتبة PDF» مباشرة على جهازك للوصول الفوري.</p>
+              <p>وسيتم تثبيت تطبيق «الجودة» مباشرة على جهازك للوصول الفوري.</p>
             </div>
           </li>
         </ol>
@@ -529,9 +274,9 @@
     </div>
   </dialog>
 
-  <!-- Toast notification -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="./shared.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
